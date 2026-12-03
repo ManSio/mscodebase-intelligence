@@ -15,6 +15,71 @@ from src.core.search.fts5_index import FTS5IndexManager
 from src.core.search.scoring import reciprocal_rank_fusion_3way
 
 
+def test_remove_file_rolls_back_and_raises_on_failure():
+    """Ревью-блокер: сбой FTS5-удаления не должен оставлять файл «удалённым».
+
+    Фальсификатор: старый код глотал три FTS-удаления и коммитил metadata —
+    файл исчезал из chunks, но оставался в поиске. Теперь ошибка обязана
+    выйти наружу, а транзакция — откатиться.
+    """
+    import pytest
+
+    class _FlakyConn:
+        """Падает только на удалении из docs_fts — уже после metadata DELETE."""
+
+        def __init__(self, real):
+            self._real = real
+            self.rolled = 0
+
+        def execute(self, sql, *args):
+            if "docs_fts" in sql:
+                raise RuntimeError("fts5 broken")
+            return self._real.execute(sql, *args)
+
+        def commit(self):
+            self._real.commit()
+
+        def rollback(self):
+            self.rolled += 1
+            self._real.rollback()
+
+    mgr = FTS5IndexManager(in_memory=True)
+    mgr.build_index(_sample_chunks())
+    assert mgr.search_names("hybrid_search", limit=5)
+
+    facade = _FlakyConn(mgr._conn)
+    mgr._conn = facade
+    before = mgr._conn.execute(
+        "SELECT COUNT(*) FROM chunks WHERE file_path=?", ("src/core/search/engine.py",)
+    ).fetchone()[0]
+    assert before > 0
+
+    with pytest.raises(RuntimeError):
+        mgr.remove_file("src/core/search/engine.py")
+
+    assert facade.rolled == 1, "transaction was not rolled back"
+    # Metadata-удаление тоже откатилось, а не только FTS-строки.
+    after = mgr._conn.execute(
+        "SELECT COUNT(*) FROM chunks WHERE file_path=?", ("src/core/search/engine.py",)
+    ).fetchone()[0]
+    assert after == before, "chunks row was deleted despite rollback"
+    assert mgr.search_names("hybrid_search", limit=5)
+
+
+def test_remove_file_removes_from_all_fts_tables():
+    """Позитивный контроль: при живых таблицах удаление реально чистит поиск."""
+    mgr = FTS5IndexManager(in_memory=True)
+    mgr.build_index(_sample_chunks())
+
+    removed = mgr.remove_file("src/core/search/engine.py")
+
+    assert removed > 0
+    assert all(
+        hit["file"] != "src/core/search/engine.py"
+        for hit in mgr.search_names("hybrid_search", limit=5)
+    )
+
+
 def _make_searcher_with_fts5(chunks):
     """Searcher с предзаполненным FTS5-индексом (без реального LanceDB)."""
     searcher = Searcher(MagicMock(), MagicMock())

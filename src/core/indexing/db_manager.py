@@ -16,7 +16,6 @@ import asyncio
 import gc
 import logging
 import os
-import shutil
 import threading
 import time
 from pathlib import Path
@@ -34,6 +33,7 @@ from src.core.indexing.dim_contract import (
 )
 from src.core.indexing.index_guard import IndexGuard
 from src.core.platform_utils import to_win_long_path
+from src.core.utils.path_safety import remove_tree_no_follow
 
 __all__ = [
     "LanceDBManager",
@@ -492,9 +492,8 @@ class LanceDBManager:
         новую таблицу в той же директории БД. count_rows() читает свежую
         версию (работает), а vector_search идёт по цепочке версий → 'Not found'.
 
-        Решение: закрыть все handle'ы → освободить PID-lock (.write_lock
-        внутри db_dir, fd держится открытым) → gc + пауза (Windows mmap) →
-        удалить ВСЮ директорию БД (ignore_errors=False) → пересоздать с нуля
+        Решение: закрыть все handle'ы → НЕ освобождая PID-lock удалить
+        содержимое каталога (кроме `.write_lock`) → пересоздать с нуля
         (счётчик версий = 0). Если файлы всё ещё залочены (PermissionError)
         → новый путь БД (lancedb_v2_{timestamp}).
 
@@ -511,35 +510,44 @@ class LanceDBManager:
                     "PID-lock БД (read-only окно). Пересоздание удалило бы индекс "
                     "живого писателя."
                 )
-            self.close_for_maintenance()
-            # Освобождаем PID-lock до rmtree: .write_lock держит открытый fd,
-            # иначе shutil.rmtree упадёт с PermissionError именно на нём.
-            if self._db_lock is not None:
-                try:
-                    self._db_lock.release()
-                    self._pid_lock_acquired = False
-                except Exception as _lock_release_err:
-                    logger.debug(f"recreate_table_physical: lock release warning: {_lock_release_err}")
             db_root = self.db_path
+            # Red-team 2026-12-03 (blocker): сам db_path может быть junction.
+            # Fail-closed ДО закрытия БД: lock создан через ссылку, `.write_lock`
+            # живёт в цели, а `_lancedb_connect_path` резолвит цель —
+            # пересоздание разорвало бы связку lock↔путь и дало второму
+            # процессу писать в новый каталог.
+            if db_root.is_symlink() or (
+                hasattr(db_root, "is_junction") and db_root.is_junction()
+            ):
+                raise RuntimeError(
+                    "recreate_table_physical: db_path — reparse point (junction/"
+                    "symlink); сброс отклонён, чтобы не разорвать привязку lock "
+                    "к пути. Укажите реальный каталог данных."
+                )
+            self.close_for_maintenance()
             try:
                 if db_root.exists():
-                    shutil.rmtree(str(db_root), ignore_errors=False)
-                    logger.info(f"✅ Physically removed LanceDB DB dir: {db_root}")
+                    # P-102 (red-team 2026-12-03): lock НЕ отпускаем. Раньше был
+                    # release → rmtree → re-acquire, и в этом окне второе окно
+                    # захватывало lock и писало в удаляемый каталог. Удаляем
+                    # содержимое, оставляя сам `.write_lock` (он держит открытый
+                    # fd и является идентичностью владельца).
+                    for child in db_root.iterdir():
+                        if child.name == ".write_lock":
+                            continue
+                        # Red-team 2026-12-03: junction/symlink — не следовать,
+                        # на любой глубине, а не только в корне (ревью M).
+                        if child.is_symlink() or (
+                            hasattr(child, "is_junction") and child.is_junction()
+                        ):
+                            child.unlink()
+                        elif child.is_dir():
+                            remove_tree_no_follow(child)
+                        else:
+                            child.unlink()
+                    logger.info(f"✅ Physically removed LanceDB DB contents: {db_root}")
                 # Пересоздаём чистую директорию БД (версионная цепочка = 0)
                 Path(to_win_long_path(db_root)).mkdir(parents=True, exist_ok=True)
-                # Перезахватываем PID-lock на новой директории.
-                # R3TF (атака 6): отказ re-acquire НЕ прощается — продолжение
-                # без lock даёт двух писателей (corruption). Fail-closed: raise.
-                if self._db_lock is not None:
-                    try:
-                        self._db_lock.acquire()
-                        self._pid_lock_acquired = True
-                    except RuntimeError as _lock_racq_err:
-                        self._pid_lock_acquired = False
-                        raise RuntimeError(
-                            f"recreate_table_physical: PID-lock re-acquire failed — "
-                            f"БД пересоздана, но запись без lock невозможна. {_lock_racq_err}"
-                        ) from _lock_racq_err
                 self.reset_connection()
                 return True
             except PermissionError as _perm_err:

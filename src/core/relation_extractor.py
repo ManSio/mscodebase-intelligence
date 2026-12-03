@@ -91,10 +91,8 @@ class RelationExtractor:
         Returns:
             [{source, target, weight, type, common_bugs}]
         """
+        self.commit_memory.ensure_fresh()  # P-103: кеш мог быть непустым, но старым
         commits = self.commit_memory._commits
-        if not commits:
-            self.commit_memory.fetch_commits()
-            commits = self.commit_memory._commits
 
         # Фильтруем баг-фиксы
         bug_keywords = ['fix', 'bug', 'hotfix', 'resolve', 'error', 'crash']

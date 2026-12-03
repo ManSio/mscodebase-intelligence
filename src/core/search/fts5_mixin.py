@@ -151,7 +151,11 @@ class FTS5Mixin:
             if added > 0:
                 logger.debug(f"📊 FTS5: +{added} chunks added incrementally")
         except Exception as e:
+            # Ревью/red-team 2026-12-03: удаление уже прошло, поэтому молчаливый
+            # warning оставлял файл вне всех FTS5-тиров до явного reindex.
+            # Пробрасываем: вызывающий пометит sync как частичный.
             logger.warning(f"FTS5 incremental update error: {e}")
+            raise
 
     def remove_from_fts5(self, file_path: str) -> None:
         """Remove all chunks for a file from FTS5 indexes."""
@@ -162,7 +166,10 @@ class FTS5Mixin:
             if removed > 0:
                 logger.debug(f"📊 FTS5: removed {removed} chunks for {file_path}")
         except Exception as e:
-            logger.debug(f"FTS5 remove error: {e}")
+            # P-103/ревью: молчаливый debug делал сбой удаления неотличимым от
+            # успеха. Пробрасываем — вызывающий сообщит «частично удалён».
+            logger.warning(f"FTS5 remove error: {e}")
+            raise
 
     # ── Search ────────────────────────────────────────────────
 

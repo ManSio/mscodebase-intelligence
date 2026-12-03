@@ -87,14 +87,13 @@ def register_intelligence_tools(mcp_app, intel_layer):
                         if hasattr(_dbm, "clear_reindexing"):
                             _dbm.clear_reindexing()
                 else:
-                    # Fallback: если db_manager недоступен — старый rmtree (редко)
+                    # Fallback: если db_manager недоступен — старый путь (редко).
                     # Задача 4/5: индекс теперь в системной папке, не в проекте.
-                    import shutil
-
                     from src.core.artifact_paths import (
                         get_index_dir,
                         legacy_project_dirs,
                     )
+                    from src.core.utils.path_safety import remove_tree_no_follow
 
                     _targets = [get_index_dir(intel_layer.project_path)]
                     _targets += legacy_project_dirs(intel_layer.project_path)
@@ -103,7 +102,7 @@ def register_intelligence_tools(mcp_app, intel_layer):
                         _targets.append(__import__('pathlib').Path(ext_root) / '.codebase_indices')
                     for _t in _targets:
                         if _t.exists() and _t.is_dir():
-                            shutil.rmtree(str(_t), ignore_errors=True)
+                            remove_tree_no_follow(_t)
             except Exception as e:
                 return f"⚠️ Ошибка при очистке БД: {e}"
         job_id = await intel_layer.trigger_async_reindex()
@@ -200,83 +199,37 @@ def register_intelligence_tools(mcp_app, intel_layer):
                     "сессии свой MSCODEBASE_DATA_DIR."
                 )
 
-            if _dbm is not None:
-                try:
-                    _dbm.close_for_maintenance()  # close + gc.collect() + sleep(0.5)
-                except Exception as _close_err:
-                    logger.warning(f"close_for_maintenance failed: {_close_err}")
-            # Освобождаем PID-lock ДО rmtree (как recreate_table_physical):
-            # .write_lock внутри db_dir держит открытый fd — иначе rmtree
-            # упрётся в PermissionError, оставив ЧАСТИЧНО удалённую БД
-            # (смешанное состояние: fresh-путь пуст, канонический — с wrapped-
-            # версиями). Повторно захватываем после пересоздания директории.
-            _lock_released = False
-            if _dbm is not None and _dbm._db_lock is not None:
-                try:
-                    if _dbm._db_lock.is_held():
-                        _dbm._db_lock.release()
-                        _lock_released = True
-                except Exception as _rel_err:
-                    logger.warning(f"reset_index: PID-lock release failed: {_rel_err}")
-            # 2. THEN физически удаляем директории. ignore_errors=False — залоченные
-            #    mmap-файлы НЕ пропускаются молча: PermissionError → fresh DB path.
-            #    Задача 4/5: основной таргет — системная папка (вне проекта).
-            import shutil
+            # P-102: lock НЕ отпускаем. Основной каталог БД пересоздаём через
+            # db_manager — он удаляет содержимое, сохраняя `.write_lock`
+            # (идентичность владельца). Legacy-каталоги внутри проекта
+            # активного lock-а не держат.
+            _recreate_ok = True
+            try:
+                if not _dbm.recreate_table_physical():
+                    _recreate_ok = False
+            except Exception as _rec_err:  # noqa: BLE001 — причина уходит в ответ
+                logger.warning(f"reset_index: recreate failed: {_rec_err}")
+                _recreate_ok = False
+            if not _recreate_ok:
+                return "⚠️ Ошибка при пересоздании БД — подробности в логе."
 
-            from src.core.artifact_paths import (
-                get_index_dir,
-                legacy_project_dirs,
-            )
 
-            _targets = [get_index_dir(intel_layer.project_path)]
-            _targets += legacy_project_dirs(intel_layer.project_path)
+            from src.core.artifact_paths import legacy_project_dirs
+
+            _legacy = legacy_project_dirs(intel_layer.project_path)
             ext_root = __import__('os').environ.get('_ext_root', '')
             if ext_root:
-                _targets.append(__import__('pathlib').Path(ext_root) / '.codebase_indices')
-            _removed_ok = True
-            for _t in _targets:
+                _legacy.append(__import__('pathlib').Path(ext_root) / '.codebase_indices')
+            for _t in _legacy:
                 if _t.exists() and _t.is_dir():
                     try:
-                        shutil.rmtree(str(_t), ignore_errors=False)
-                        logger.info(f"Removed index dir: {_t}")
-                    except PermissionError as _perm_err:
-                        _removed_ok = False
-                        logger.warning(
-                            f"Index dir locked (mmap): {_t} ({_perm_err}) — fresh DB path"
-                        )
-                    except Exception as _rm_err:
-                        _removed_ok = False
-                        logger.warning(f"Index dir removal failed: {_rm_err}")
-            # 3. Пересоздаём чистую БД (пустая таблица) или fresh path
-            if _dbm is not None:
-                try:
-                    if _removed_ok:
-                        from pathlib import Path as _P
-
-                        from src.core.platform_utils import to_win_long_path
-                        _P(to_win_long_path(_dbm.db_path)).mkdir(
-                            parents=True, exist_ok=True
-                        )
-                        if _lock_released:
-                            try:
-                                _dbm._db_lock.acquire()
-                                if hasattr(_dbm, "_pid_lock_acquired"):
-                                    _dbm._pid_lock_acquired = True
-                            except Exception as _reacq_err:
-                                if hasattr(_dbm, "_pid_lock_acquired"):
-                                    _dbm._pid_lock_acquired = False
-                                # R3TF (атака 6): продолжение без lock = два
-                                # писателя → fail-closed.
-                                raise RuntimeError(
-                                    f"reset_index: PID-lock re-acquire failed — "
-                                    f"БД очищена, но запись без lock невозможна. "
-                                    f"{_reacq_err}"
-                                ) from _reacq_err
-                        _dbm.reset_connection()
-                    else:
-                        _dbm._switch_to_fresh_path()
-                except Exception as _recreate_err:
-                    return f"⚠️ Ошибка при пересоздании БД: {_recreate_err}"
+                        # Red-team 2026-12-03: junction/symlink на любой глубине
+                        # не разыменовывается (P-105).
+                        from src.core.utils.path_safety import remove_tree_no_follow
+                        remove_tree_no_follow(_t)
+                        logger.info(f"Removed legacy index dir: {_t}")
+                    except Exception as _rm_err:  # noqa: BLE001
+                        logger.warning(f"Legacy index dir removal failed: {_rm_err}")
         except Exception as e:
             return f"⚠️ Ошибка при удалении БД: {e}"
         # Запускаем переиндексацию

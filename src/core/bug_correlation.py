@@ -62,10 +62,8 @@ class BugCorrelation:
         Returns:
             Результаты анализа: баг-коммиты, статистика по файлам/символам
         """
+        self.commit_memory.ensure_fresh()  # P-103: кеш мог быть непустым, но старым
         commits = self.commit_memory._commits
-        if not commits:
-            self.commit_memory.fetch_commits()
-            commits = self.commit_memory._commits
 
         self._bug_commits = []
         self._file_bug_count = defaultdict(int)

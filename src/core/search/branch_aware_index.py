@@ -188,7 +188,6 @@ class BranchAwareIndex:
         Returns:
             Количество удалённых индексов
         """
-        import shutil
 
         from src.core.artifact_paths import get_branches_dir
 
@@ -204,7 +203,10 @@ class BranchAwareIndex:
         for branch_dir in branches_dir.iterdir():
             if branch_dir.is_dir() and branch_dir.name not in normalized_keep:
                 try:
-                    shutil.rmtree(branch_dir)
+                    # Red-team 2026-12-03: junction/symlink на любой глубине —
+                    # ссылка, а не цель (P-105).
+                    from src.core.utils.path_safety import remove_tree_no_follow
+                    remove_tree_no_follow(branch_dir)
                     removed += 1
                     logger.info(f"Removed old branch index: {branch_dir.name}")
                 except Exception as e:

@@ -177,6 +177,55 @@ def test_recreate_table_physical_refuses_without_lock(tmp_path):
     assert not (tmp_path / "db").exists(), "wipe must not start without the lock"
 
 
+def test_remove_from_fts5_raises_on_backend_error():
+    """FTS5 re-raise (ревью): настоящий метод, а не заглушка-двойник."""
+    from src.core.search.fts5_mixin import FTS5Mixin
+
+    class _Fts:
+        def remove_file(self, _path: str) -> int:
+            raise RuntimeError("fts down")
+
+    obj = FTS5Mixin.__new__(FTS5Mixin)
+    obj._fts5 = _Fts()
+
+    with pytest.raises(RuntimeError, match="fts down"):
+        FTS5Mixin.remove_from_fts5(obj, "src/x.py")
+
+
+def test_bootstrap_refuses_non_db_graph_path(tmp_path):
+    from src.mcp.tools.bootstrap_tool import BootstrapPipelineTool
+
+    root = tmp_path / "proj"
+    root.mkdir()
+    victim = root / "main.py"
+    victim.write_text("print('x')\n", encoding="utf-8")
+
+    tool = BootstrapPipelineTool.__new__(BootstrapPipelineTool)
+    tool.resolve_indexer = lambda **kw: SimpleNamespace(project_path=root)  # type: ignore[method-assign]
+
+    result = asyncio.run(
+        tool.execute(project_root=str(root), graph_path=str(victim))
+    )
+    assert "graph_path" in str(result)
+    assert victim.read_text(encoding="utf-8") == "print('x')\n"
+
+
+def test_bootstrap_refuses_non_db_graph_path_even_if_absent(tmp_path):
+    """Red-team: несуществующий `graph.py` создался бы как sqlite-база."""
+    from src.mcp.tools.bootstrap_tool import BootstrapPipelineTool
+
+    root = tmp_path / "proj"
+    root.mkdir()
+    tool = BootstrapPipelineTool.__new__(BootstrapPipelineTool)
+    tool.resolve_indexer = lambda **kw: SimpleNamespace(project_path=root)  # type: ignore[method-assign]
+
+    result = asyncio.run(
+        tool.execute(project_root=str(root), graph_path=str(root / "graph.py"))
+    )
+    assert "graph_path" in str(result)
+    assert not (root / "graph.py").exists()
+
+
 def test_scan_changes_refuses_foreign_root(tmp_path, monkeypatch):
     """Блокер ревью: scan_changes(X) писал базу X под lock-ом активного P."""
     from src.mcp.tools.analysis_tools import ScanChangesTool
