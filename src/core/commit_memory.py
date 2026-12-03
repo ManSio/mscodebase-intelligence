@@ -14,6 +14,8 @@ Semantic Commit Memory — хранение и анализ истории из�
 import json
 import logging
 import os
+import re
+import time
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -26,6 +28,10 @@ logger = logging.getLogger("commit_memory")
 # и др. в hook-процессы) ломает вложенные git-команды: они начинают оперировать
 # НЕ тем репозиторием, на который указывает cwd. Санируем env для git-субпроцессов.
 _CLEAN_GIT_ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+# Один класс для всех стоков: хеш из `.git/logs/HEAD` — недоверенный вход.
+# 40 hex — SHA-1, 64 — репозитории `--object-format=sha256`.
+_SHA_RE = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
 
 
 class CommitMemory:
@@ -89,11 +95,22 @@ class CommitMemory:
             except OSError:
                 return git_dir, git_dir
             if content.startswith("gitdir:"):
+                git_dir_orig = git_dir
                 target = Path(content.split(":", 1)[1].strip())
+                # Red-team: абсолютный UNC `gitdir:` уводил чтение в сеть (SMB).
+                # Локальные linked worktree остаются разрешёнными.
+                if str(target).startswith(("\\\\", "//")) and os.name == "nt":
+                    logger.warning(f"commit_memory: UNC gitdir ignored: {target}")
+                    return git_dir, git_dir
                 git_dir = (
-                    target if target.is_absolute()
-                    else (self.project_path / target).resolve()
+                    (target if target.is_absolute()
+                     else (self.project_path / target)).resolve()
                 )
+                # Red-team 2026-12-03 (M4): проверка выше смотрит на сырой токен,
+                # `resolve()` идёт по reparse point — junction может увести в UNC.
+                if os.name == "nt" and str(git_dir).startswith(("\\\\", "//")):
+                    logger.warning(f"commit_memory: UNC gitdir after resolve ignored: {git_dir}")
+                    return git_dir_orig, git_dir_orig
         common = git_dir
         commondir = git_dir / "commondir"
         if commondir.is_file():
@@ -102,7 +119,17 @@ class CommitMemory:
             except OSError:
                 rel = ""
             if rel:
-                common = (git_dir / rel).resolve()
+                # Red-team 2026-12-03: тот же UNC-sink, что и у `gitdir:` —
+                # сетевой commondir не должен уводить чтение в SMB.
+                if os.name == "nt" and rel.startswith(("\\\\", "//")):
+                    logger.warning(f"commit_memory: UNC commondir ignored: {rel}")
+                else:
+                    common = (git_dir / rel).resolve()
+                    if os.name == "nt" and str(common).startswith(("\\\\", "//")):
+                        logger.warning(
+                            f"commit_memory: UNC commondir after resolve ignored: {common}"
+                        )
+                        common = git_dir
         return git_dir, common
 
     def _reflog_path(self) -> Path:
@@ -124,9 +151,34 @@ class CommitMemory:
             parts = line.split(" ", 2)
             if len(parts) >= 2:
                 head = parts[1].strip()
-                if len(head) >= 10 and head.count("0") != len(head):
+                # Red-team 2026-12-03 (N1): reflog — недоверенный вход; публичный
+                # метод не должен отдавать токен, который не пройдёт гейт ниже.
+                if _SHA_RE.fullmatch(head) and head.count("0") != len(head):
                     return head
         return ""
+
+    def ensure_fresh(self, limit: int = 200) -> None:
+        """Перечитывает историю, если кеш отстал от HEAD (P-103).
+
+        Throttle (red-team 2026-12-03): в клонированном/gc-репозитории объекты
+        packed, `fetch_commits` не находит loose-объектов и возвращает [] —
+        `is_stale()` остаётся True навсегда, и без паузы каждый потребитель
+        запускал бы `git log`. Перечитываем не чаще раза в 60 с.
+        """
+        now = time.time()
+        if now - getattr(self, "_last_fetch_attempt", 0.0) < 60.0:
+            return
+        if not self.is_stale():
+            return
+        self._last_fetch_attempt = now
+        try:
+            self.fetch_commits(limit=max(int(limit), 200))
+        finally:
+            # Успешное обновление снимает троттлинг: следующий новый коммит
+            # должен быть виден сразу. Пауза остаётся только для случая,
+            # когда перечитывание не помогло (packed/переписанный reflog).
+            if not self.is_stale():
+                self._last_fetch_attempt = 0.0
 
     def is_stale(self) -> bool:
         """Кеш отстал от HEAD? (P1-4: раньше кеш не сверялся вовсе).
@@ -155,10 +207,11 @@ class CommitMemory:
         import subprocess
 
         self._files_cache = {}
+        proc = None
         try:
             proc = subprocess.Popen(
-                ["git", "log", f"-n{max(1, limit)}", "--name-only",
-                 "--pretty=format:@@%H"],
+                ["git", "log", f"-n{max(1, limit)}", "--name-only", "-z",
+                 "--pretty=format:%H%x00"],
                 cwd=str(self.project_path),
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
@@ -172,18 +225,35 @@ class CommitMemory:
             stdout, _ = proc.communicate(timeout=20)
         except Exception as exc:  # noqa: BLE001 — fallback ниже
             logger.debug(f"bulk git log failed: {exc}")
+            # Ревью 2026-12-03: таймаут не должен оставлять живой `git log`.
+            if proc is not None:
+                try:
+                    proc.kill()
+                    proc.communicate()
+                except Exception:  # noqa: BLE001
+                    pass
             return
 
+        # Red-team 2026-12-03 (M1): прежний `@@<hash>`-sentinel подделывался
+        # файлом с таким именем. Формат `-z`: `<hash>\0`, первое имя `\n<name>\0`,
+        # остальные `<name>\0`, запись закрывается пустым токеном. NUL в имени
+        # невозможен, а `\n`-префикс отличает первый файл от заголовка.
         current: str | None = None
         files: List[str] = []
-        for line in (stdout or "").splitlines():
-            if line.startswith("@@"):
-                if current:
+        for token in (stdout or "").split("\x00"):
+            if token == "":
+                if current is not None:
                     self._files_cache[current] = files
-                current = line[2:].strip()
+                current, files = None, []
+            elif current is None:
+                current = token if _SHA_RE.fullmatch(token) else None
                 files = []
-            elif line.strip() and current:
-                files.append(line.strip())
+            else:
+                # git префиксует `\n` только ПЕРВОЕ имя коммита; у остальных
+                # ведущий newline — часть имени файла (ревью 2026-12-03).
+                files.append(
+                    token[1:] if (not files and token.startswith("\n")) else token
+                )
         if current:
             # Пустой список тоже важен: merge/без-файловые коммиты иначе уходят
             # в per-commit fallback, который в сервере висит (замер 2026-11-17).
@@ -202,7 +272,7 @@ class CommitMemory:
         try:
             proc = subprocess.Popen(
                 ["git", "diff-tree", "--no-commit-id", "--name-only", "--root", "-r",
-                 commit_hash],
+                 commit_hash, "--"],
                 cwd=str(self.project_path),
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
@@ -257,9 +327,70 @@ class CommitMemory:
 
         self._load_commit_files_bulk(limit)
 
-        commits = []
+        # Red-team 2026-12-03 (M3): дедуп ДО работы. Reflog может повторять один
+        # хеш (reset/checkout); раньше на каждое повторение шёл `diff-tree`
+        # (timeout=5), хотя в результат попадает только последнее вхождение.
+        last_seen: dict[str, int] = {}
+        for idx, raw_line in enumerate(recent):
+            parts = raw_line.split(' ', 2)
+            if len(parts) >= 2:
+                token = parts[1].strip()
+                if _SHA_RE.fullmatch(token):
+                    last_seen[token] = idx
 
-        for line in recent:
+        commits = []
+        packed_meta: dict[str, dict] = {}
+        packed_attempted = {"done": False}
+
+        def _packed(h: str) -> dict | None:
+            """Метаданные из packfile (клон/`git gc`): loose-объекта нет.
+
+            Red-team 2026-12-03 (E2): без этого история клонированного репо
+            пустая, а is_stale() — вечно True. Ровно ОДИН `git log` на вызов —
+            в том числе когда он падает или ничего не печатает (ревью: иначе
+            failure-path плодил процессы на каждый хеш).
+            """
+            if not packed_attempted["done"]:
+                packed_attempted["done"] = True
+                import subprocess
+
+                proc = None
+                try:
+                    # Windows-правило проекта: Popen + communicate(timeout),
+                    # без `capture_output=True` (пайп вешает фоновый поток) и
+                    # с `_CLEAN_GIT_ENV`, иначе git-hook-окружение уводит git
+                    # в другой репозиторий (ревью 2026-12-03).
+                    proc = subprocess.Popen(
+                        ["git", "-C", str(self.project_path), "log", "--no-color",
+                         f"-n{max(int(limit), 100)}",
+                         "--format=%H%x00%an%x00%at%x00%s"],
+                        stdin=subprocess.DEVNULL,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.DEVNULL,
+                        text=True,
+                        encoding="utf-8",
+                        errors="replace",
+                        env=_CLEAN_GIT_ENV,
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                    )
+                    stdout, _ = proc.communicate(timeout=30)
+                    for row in (stdout or "").splitlines():
+                        cols = row.split("\x00")
+                        if len(cols) >= 4:
+                            packed_meta[cols[0]] = {
+                                "author": cols[1], "date": cols[2], "message": cols[3],
+                            }
+                except Exception as exc:  # noqa: BLE001 — fallback не обязателен
+                    logger.debug(f"commit_memory: git log fallback failed: {exc}")
+                    if proc is not None:
+                        try:
+                            proc.kill()
+                            proc.communicate()
+                        except Exception:  # noqa: BLE001
+                            pass
+            return packed_meta.get(h)
+
+        for idx, line in enumerate(recent):
             if not line.strip():
                 continue
             parts = line.split(' ', 2)
@@ -268,6 +399,20 @@ class CommitMemory:
             new_hash = parts[1].strip()
             # Пропускаем нулевые хеши (merge, initial)
             if len(new_hash) < 10 or new_hash.count('0') == len(new_hash):
+                continue
+            # Ревью 2026-12-03: reflog — файл из чужого репозитория. Строгий
+            # SHA обязателен: иначе `objects/../` читает вне objects, а
+            # `--output=...` становится опцией git (argv без `--`).
+            # 64 hex — репозитории `--object-format=sha256`.
+            if not _SHA_RE.fullmatch(new_hash):
+                logger.warning(
+                    f"commit_memory: invalid reflog hash skipped: {new_hash[:24]!r}"
+                )
+                continue
+
+            # Дубликат (reset/checkout): в результат попадает только последнее
+            # вхождение, поэтому работу для ранних не делаем (M3, red-team).
+            if last_seen.get(new_hash) != idx:
                 continue
 
             # Дедуп — ПОСЛЕ цикла, по последнему вхождению (HEAD может вернуться
@@ -281,6 +426,20 @@ class CommitMemory:
             # Читаем объект коммита из common-каталога (worktree-safe)
             obj_path = common / 'objects' / new_hash[:2] / new_hash[2:]
             if not obj_path.exists():
+                meta = _packed(new_hash)
+                if meta is None:
+                    continue
+                commits.append({
+                    "hash": new_hash,
+                    "author": meta["author"] or "unknown",
+                    "email": "",
+                    "date": meta["date"],
+                    "message": meta["message"],
+                    "body": "",
+                    "files": self._files_cache.get(new_hash, []),
+                })
+                if len(commits) >= limit:
+                    break
                 continue
 
             try:
@@ -363,8 +522,7 @@ class CommitMemory:
             {file_a: {file_b: coupling_strength, ...}, ...}
             Только файлы с coupling >= 0.3 и >= min_co_changes.
         """
-        if not self._commits:
-            self.fetch_commits()
+        self.ensure_fresh()
         if not self._commits:
             return {}
 
@@ -410,8 +568,7 @@ class CommitMemory:
         Returns:
             Список коммитов
         """
-        if not self._commits:
-            self.fetch_commits()
+        self.ensure_fresh()
 
         # Fallback: если files пуст (новая реализация без subprocess) —
         # ищем по упоминанию файла в сообщении или теле коммита
@@ -440,8 +597,7 @@ class CommitMemory:
         Returns:
             Список коммитов
         """
-        if not self._commits:
-            self.fetch_commits()
+        self.ensure_fresh()
 
         results = []
         for commit in self._commits:
@@ -462,8 +618,7 @@ class CommitMemory:
         Returns:
             {file_pair: frequency}
         """
-        if not self._commits:
-            self.fetch_commits()
+        self.ensure_fresh()
 
         cochange = {}
 
@@ -521,8 +676,7 @@ class CommitMemory:
         Returns:
             Информация о коммите
         """
-        if not self._commits:
-            self.fetch_commits()
+        self.ensure_fresh()
 
         for commit in self._commits:
             if commit.get("hash", "").startswith(commit_hash):
@@ -539,8 +693,7 @@ class CommitMemory:
         Returns:
             Список подходящих коммитов
         """
-        if not self._commits:
-            self.fetch_commits()
+        self.ensure_fresh()
 
         query_lower = query.lower()
         results = []
@@ -564,8 +717,7 @@ class CommitMemory:
         Returns:
             Список похожих баг-фиксов с контекстом
         """
-        if not self._commits:
-            self.fetch_commits()
+        self.ensure_fresh()
 
         # Извлекаем ключевые слова из ошибки
         keywords = self._extract_keywords(error_message)
@@ -676,8 +828,7 @@ class CommitMemory:
         Returns:
             Список файлов с метриками изменений
         """
-        if not self._commits:
-            self.fetch_commits()
+        self.ensure_fresh()
 
         # Считаем изменения по файлам
         file_changes: Dict[str, Dict] = {}
@@ -798,8 +949,7 @@ class CommitMemory:
         Returns:
             Список коммитов с полем "significance_score".
         """
-        if not self._commits:
-            self.fetch_commits()
+        self.ensure_fresh()
 
         scored = []
         for commit in self._commits:
@@ -814,8 +964,7 @@ class CommitMemory:
 
     def get_stats(self) -> Dict:
         """Статистика коммитов."""
-        if not self._commits:
-            self.fetch_commits()
+        self.ensure_fresh()
 
         if not self._commits:
             return {"total": 0}

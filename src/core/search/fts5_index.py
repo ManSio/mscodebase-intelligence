@@ -287,29 +287,28 @@ class FTS5IndexManager:
                 "SELECT COUNT(*) FROM chunks WHERE file_path=?", (file_path,)
             ).fetchone()[0]
 
-            # Delete from metadata + all FTS5 tables
-            conn.execute("DELETE FROM chunks WHERE file_path=?", (file_path,))
-            # FTS5 delete uses the same DELETE syntax
-            try:
-                conn.execute(
-                    "DELETE FROM names_fts WHERE file_path=?", (file_path,)
-                )
-            except Exception:
-                pass  # FTS5 delete may fail if table is empty
-            try:
-                conn.execute(
-                    "DELETE FROM content_fts WHERE file_path=?", (file_path,)
-                )
-            except Exception:
-                pass
-            try:
-                conn.execute(
-                    "DELETE FROM docs_fts WHERE file_path=?", (file_path,)
-                )
-            except Exception:
-                pass
+            # Delete from metadata + all FTS5 tables.
+            # Ревью 2026-12-03 (blocker): молчаливый `pass` оставлял FTS-строки
+            # при уже удалённом metadata — файл «удалён», но находится поиском.
+            # Ошибка → rollback + проброс: вызывающий сообщает «частично».
+            def _has_table(name: str) -> bool:
+                return conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                    (name,),
+                ).fetchone() is not None
 
-            conn.commit()
+            try:
+                conn.execute("DELETE FROM chunks WHERE file_path=?", (file_path,))
+                for table in ("names_fts", "content_fts", "docs_fts"):
+                    if _has_table(table):
+                        conn.execute(
+                            f"DELETE FROM {table} WHERE file_path=?", (file_path,)
+                        )
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
+
             self._indexed_count -= before
             return before
 

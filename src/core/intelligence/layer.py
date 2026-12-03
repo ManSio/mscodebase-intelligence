@@ -1693,6 +1693,53 @@ class ProjectIntelligenceLayer:
         # Парсим хеши коммитов из reflog
         commits: list[tuple[str, str, str]] = []  # (hash, subject, body)
         seen_hashes: set[str] = set()
+
+        # Red-team 2026-12-03 (M2): после `git gc`/клона loose-объектов нет, и
+        # прежний код звал `git log -1` на КАЖДЫЙ хеш (до 100 процессов на
+        # старте MCP). Один bulk-вызов на весь `intel_auto_collect_adrs`.
+        packed_msgs: dict[str, tuple[str, str]] = {}
+        packed_loaded = {"done": False}
+
+        def _load_packed_msgs() -> None:
+            if packed_loaded["done"]:
+                return
+            packed_loaded["done"] = True
+            proc = None
+            try:
+                proc = subprocess.Popen(
+                    ["git", "-C", str(self.project_path), "--no-pager", "log",
+                     f"-n{max(int(max_commits), 100)}",
+                     "--format=%H%x00%s%x00%b%x00"],
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    # git-hook-окружение (GIT_DIR/GIT_INDEX_FILE) уводит чтение
+                    # в другой репозиторий — снимаем GIT_* (ревью 2026-12-03).
+                    env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+                stdout, _ = proc.communicate(timeout=20)
+            except Exception as exc:  # noqa: BLE001 — остаётся loose-путь
+                logger.debug(f"auto_collect_adrs: bulk git log failed: {exc}")
+                if proc is not None:
+                    try:
+                        proc.kill()
+                        proc.communicate()
+                    except Exception:  # noqa: BLE001
+                        pass
+                return
+            tokens = (stdout or "").split("\x00")
+            for i in range(0, len(tokens) - 2, 3):
+                h = tokens[i].strip()
+                if not _re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", h):
+                    continue
+                subject = tokens[i + 1].strip()
+                if subject:
+                    packed_msgs[h] = (subject, tokens[i + 2].strip()[:500])
+
         def _read_commit_msg(hash_str: str):
             """Читает (subject, body) коммита: loose-объект или git log (packfile-safe).
 
@@ -1721,18 +1768,9 @@ class ProjectIntelligenceLayer:
                     return (subject, body[:500]) if subject else None
                 except Exception:
                     return None
-            # Loose-объект отсутствует (packfile после git gc) — git log
-            try:
-                result = subprocess.run(
-                    ["git", "-C", str(self.project_path), "--no-pager", "log",
-                     "-1", "--format=%s%x00%b", hash_str],
-                    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10, check=True,
-                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                )
-                subject, _, body = result.stdout.partition('\x00')
-                return (subject.strip(), body.strip()[:500]) if subject.strip() else None
-            except Exception:
-                return None
+            # Loose-объект отсутствует (packfile после git gc) — bulk-кэш выше.
+            _load_packed_msgs()
+            return packed_msgs.get(hash_str)
 
         for line in recent:
             if not line.strip():
@@ -1743,6 +1781,14 @@ class ProjectIntelligenceLayer:
             new_hash = parts[1].strip()
             if len(new_hash) < 10 or new_hash.count('0') == len(new_hash):
                 continue  # хеш из нулей — merge/initial
+            # Ревью 2026-12-03: тот же класс, что в CommitMemory — reflog из
+            # чужого репо. Строгий SHA до пути `objects/` и argv git
+            # (64 hex — репозитории `--object-format=sha256`).
+            if not _re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", new_hash):
+                logger.warning(
+                    f"auto_collect_adrs: invalid reflog hash skipped: {new_hash[:24]!r}"
+                )
+                continue
             if new_hash in seen_hashes:
                 continue
             seen_hashes.add(new_hash)

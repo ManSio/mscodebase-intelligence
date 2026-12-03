@@ -2365,3 +2365,79 @@ git-ignore, локально виден), `tests/test_write_gate_wiring.py`, `te
 `test_commit_memory_order.py`, `test_dev_tools_scope.py`; P-093/094/097..P-100 в реестре.
 
 **Не сделано:** watcher-удаление (только явный notify_change); P2-1/2/3/5/7 (investigate, impact, хранение, наблюдаемость, дефис).
+
+## [2026-12-03 (2)] Остаточные риски после PR #159: P-102, P-103
+
+**Симптом:** `recreate_table_physical` и `intel_reset_index` отпускали PID-lock перед `rmtree`
+(окно: второе окно забирает lock и пишет в удаляемый каталог); `CommitMemory` перепроверял кеш
+только в `get_commit_history`, остальные потребители отдавали старую верхушку; FTS5-удаление
+глотало ошибку; `graph_path` мог перезаписать файл проекта; UNC `gitdir:` уводил чтение в сеть.
+
+**Root cause:** фикс контракта применён к одному call site; release-перед-удалением выбран ради
+Windows-fd, а не ради эксклюзивности.
+
+**Fix:** удаление содержимого БД с сохранением `.write_lock` (без release); `ensure_fresh()`
+во всех потребителях `CommitMemory`; FTS5 re-raise; `graph_path` только `.db/.sqlite`;
+UNC `gitdir:` игнорируется. P-102, P-103 в реестре.
+
+**Guard:** `tests/test_recreate_lock_ownership.py`,
+`test_commit_memory_order.py::test_file_history_sees_a_new_commit`,
+`test_audit_regressions.py`, `test_write_gate_wiring.py`.
+
+**Не сделано:** перепривязка `_db_lock` в `switch_db` (достижимо только через гейтнутые пути);
+P2-1/P2-2/P2-3/P2-5/P2-7 из аудита.
+## [2026-12-03 (3)] Red-team третьего раунда: throttle, commondir, junction
+
+**Симптом:** на клонированном/`git gc`-репозитории история пустая, а `is_stale()` вечно True →
+`ensure_fresh` запускал `git log` на каждый запрос; UNC `commondir` уводил чтение в SMB; junction
+внутри `db_path` и legacy-каталогов уводил `rmtree` в чужое дерево; несуществующий `graph.py`
+создавался как sqlite-база.
+
+**Root cause:** фикс UNC закрыл только `gitdir:`; `rmtree` не проверял reparse point; loose-объекты
+считались единственным источником; суффикс `graph_path` проверялся лишь для существующих файлов.
+
+**Fix:** packed-фолбэк через один `git log`; троттлинг (60 с) только когда перечитывание не помогло;
+UNC-guard для `commondir`; `Path.is_junction`/`Path.is_symlink` → `unlink` в трёх `rmtree`; суффикс всегда;
+UNC только на Windows.
+
+**Guard:** `test_recreate_unlinks_junction_instead_of_deleting_target` (Windows),
+`test_ensure_fresh_is_throttled`, `test_commondir_unc_is_ignored`, `test_unc_gitdir_is_ignored`;
+P-105 в реестре.
+
+**Не сделано:** mapped network drive (`Z:`) не отличается от локального пути — открытая клетка,
+нужен fixture с mapped drive.
+
+## [2026-12-03 (4)] Reflog-токен у второго потребителя, timeout bulk, sha256
+
+**Симптом:** `intel_auto_collect_adrs` (авто-сбор ADR на старте MCP) валидировал хеш из
+`.git/logs/HEAD` по длине и использовал его как путь `objects/xx/yyy` и как argv-токен
+`git log -1 ... <hash>`; тот же класс, что закрыт в `CommitMemory`, но правка была применена
+к одному потребителю из двух. Плюс `_load_commit_files_bulk` на таймауте не убивал процесс,
+и `--object-format=sha256` репозитории давали вечно пустую историю.
+
+**Root cause:** класс дефекта чинили по месту (P-103), а не по всем потребителям значения;
+«валиден по длине» ≠ «безопасен как путь и argv».
+
+**Fix:** строгий `fullmatch(40|64 hex)` в обоих потребителях; `--` после хеша в argv;
+`kill()+communicate()` на таймауте bulk; packed-фолбэк — ровно одна попытка на вызов,
+процесс убивается на ошибке. P-106 в реестре.
+
+**Guard:** `test_invalid_reflog_hash_is_skipped` (ловушка-объект по пути из токена),
+`test_adr_reflog_hash_guard` (шпион на argv + положительный контроль),
+`test_packed_fallback_runs_at_most_once`, `test_bulk_timeout_kills_child`;
+мутации guard'ов краснеют (проверено).
+
+**Дополнение (review #9, блокер):** FTS5-удаление в `fts5_index.py` глотало три
+`DELETE` (`except: pass`) — metadata удалялась, а поиск продолжал находить файл.
+Теперь: проверка существования таблицы, одна транзакция, `rollback` + проброс;
+в reindex-пути сбой удаления останавливает добавление (иначе дубли) и логируется
+WARNING. Вложенные junction удаляются как ссылки (`remove_tree_no_follow`), цель
+выживает; тест на глубину. sha256-репо, packed-kill и argv `--` получили тесты.
+
+**Дополнение (red-team, review #10):** сбой **добавления** после успешного
+удаления тоже глотался — файл исчезал из FTS5 до явного reindex; теперь
+`incremental_update_fts5` пробрасывает. Тест отката усилен проверкой строки
+`chunks` (а не только FTS), post-resolve UNC закрыт тестом с подменой
+`Path.resolve`, `db_root`-junction — fail-closed: сброс отклоняется, lock не рвётся (первая версия удаляла ссылку и разрывала привязку lock↔путь). Корневой коммит
+проверен эмпирически: `git log --name-only` отдаёт его файлы (замечание
+red-team про `--root` не подтвердилось).

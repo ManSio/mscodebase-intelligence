@@ -55,6 +55,60 @@ def test_incremental_fts5_skips_when_not_built():
     mixin._build_fts5_index.assert_not_called()
 
 
+def test_fts5_sync_skips_add_when_remove_fails():
+    """Ревью (major): сбой удаления не должен добавлять чанки — иначе дубли.
+
+    Фальсификатор: заменить `raise` на логирование — тест краснеет, потому что
+    `incremental_update_fts5` будет вызван.
+    """
+    import pytest
+
+    searcher = MagicMock()
+    searcher.remove_from_fts5 = MagicMock(side_effect=RuntimeError("fts5 down"))
+    searcher.incremental_update_fts5 = MagicMock()
+    idx = _make_indexer_with_searcher(searcher)
+    parsed = {
+        "chunk_texts": ["def foo():\n    pass"],
+        "chunk_metadatas": [{"layer": "core"}],
+    }
+
+    with pytest.raises(RuntimeError):
+        Indexer._sync_fts5_for_file(idx, "src/x.py", parsed)
+
+    searcher.incremental_update_fts5.assert_not_called()
+
+
+def test_fts5_sync_adds_after_successful_remove():
+    """Позитивный контроль: при живом удалении чанки добавляются ровно раз."""
+    searcher = MagicMock()
+    searcher.remove_from_fts5 = MagicMock(return_value=None)
+    searcher.incremental_update_fts5 = MagicMock()
+    idx = _make_indexer_with_searcher(searcher)
+    parsed = {
+        "chunk_texts": ["def foo():\n    pass"],
+        "chunk_metadatas": [{"layer": "core"}],
+    }
+
+    Indexer._sync_fts5_for_file(idx, "src/x.py", parsed)
+
+    searcher.remove_from_fts5.assert_called_once_with("src/x.py")
+    searcher.incremental_update_fts5.assert_called_once()
+
+
+def test_incremental_update_propagates_add_failure():
+    """Red-team (M-C): сбой добавления после удаления не должен теряться."""
+    import pytest
+
+    from src.core.search.fts5_mixin import FTS5Mixin
+
+    mixin = FTS5Mixin()
+    mixin._fts5 = MagicMock()
+    mixin._fts5.add_chunks = MagicMock(side_effect=RuntimeError("fts5 add down"))
+
+    with pytest.raises(RuntimeError):
+        mixin.incremental_update_fts5([{"file_path": "a.py", "text": "x"}])
+
+
 def test_apply_file_move_calls_remove_from_fts5():
     """apply_file_move удаляет старый путь из FTS5."""
     searcher = MagicMock()

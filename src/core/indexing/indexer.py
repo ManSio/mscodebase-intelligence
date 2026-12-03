@@ -598,6 +598,28 @@ class Indexer(IndexerTableMixin):
         logger.info(f"🗑️ remove_file_from_index: {rel_path_str} (removed={removed})")
         return removed
 
+    def _sync_fts5_for_file(self, rel_path_str: str, parsed: dict) -> None:
+        """Синхронизирует FTS5 для одного файла: удалить старое, затем добавить.
+
+        Ревью 2026-12-03 (major): добавлять новые чанки после неудачного
+        удаления нельзя — это дубли. Сбой уходит наверх, вызывающий логирует
+        WARNING и не считает файл полностью синхронизированным.
+        """
+        if self.searcher is None or not hasattr(
+            self.searcher, "incremental_update_fts5"
+        ):
+            return
+        if hasattr(self.searcher, "remove_from_fts5"):
+            try:
+                self.searcher.remove_from_fts5(rel_path_str)
+            except Exception as _fts5_rm_err:
+                raise RuntimeError(
+                    f"FTS5 remove failed for {rel_path_str}: {_fts5_rm_err}"
+                ) from _fts5_rm_err
+        fts5_chunks = self._build_fts5_chunks_from_parsed(rel_path_str, parsed)
+        if fts5_chunks:
+            self.searcher.incremental_update_fts5(fts5_chunks)
+
     def _index_single_file(
         self,
         full_path: Path,
@@ -698,21 +720,9 @@ class Indexer(IndexerTableMixin):
             # Только если FTS5 уже построен (иначе lazy-rebuild при поиске).
             if self.searcher is not None and hasattr(self.searcher, "incremental_update_fts5"):
                 try:
-                    # Hot-Reload: старые FTS5-чанки файла удаляем до добавления,
-                    # иначе incremental_update_fts5 только добавляет и файл
-                    # останется в FTS5 с устаревшим текстом (FTS5-дыра).
-                    if hasattr(self.searcher, "remove_from_fts5"):
-                        try:
-                            self.searcher.remove_from_fts5(rel_path_str)
-                        except Exception as _fts5_rm_err:
-                            logger.debug(f"FTS5 remove skipped for {rel_path_str}: {_fts5_rm_err}")
-                    fts5_chunks = self._build_fts5_chunks_from_parsed(
-                        rel_path_str, parsed
-                    )
-                    if fts5_chunks:
-                        self.searcher.incremental_update_fts5(fts5_chunks)
+                    self._sync_fts5_for_file(rel_path_str, parsed)
                 except Exception as _fts5_err:
-                    logger.debug(f"FTS5 sync skipped for {rel_path_str}: {_fts5_err}")
+                    logger.warning(f"FTS5 sync partial for {rel_path_str}: {_fts5_err}")
 
             import gc
             # Collect garbage only periodically (every 50 files) to avoid
@@ -857,7 +867,10 @@ class Indexer(IndexerTableMixin):
                 self.searcher.remove_from_fts5(old_path)
                 results["fts5"] = "old_path_removed"
             except Exception as e:
-                logger.debug(f"FTS5 remove failed: {e}")
+                # Red-team 2026-12-03: сбой FTS5 при move оставлял старый путь
+                # в индексе, а сообщение об успехе — нет. Фиксируем явно.
+                logger.warning(f"FTS5 remove failed on move: {e}")
+                results["fts5"] = f"old_path_stale: {e}"
 
         # 5. Notify file guard
         try:

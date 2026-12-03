@@ -70,11 +70,23 @@ class BootstrapPipelineTool(MCPTool):
                 status="error", message=f"bootstrap_pipeline: src_dir вне проекта: {src}"
             )
         graph = Path(graph_path).resolve() if graph_path else None
-        if graph is not None and not graph.is_relative_to(root):
-            raise ToolError(
-                status="error",
-                message=f"bootstrap_pipeline: graph_path вне проекта: {graph}",
-            )
+        if graph is not None:
+            if not graph.is_relative_to(root):
+                raise ToolError(
+                    status="error",
+                    message=f"bootstrap_pipeline: graph_path вне проекта: {graph}",
+                )
+            # Ревью 2026-12-03: graph_path поверх исходника перезаписывал файл
+            # проекта. Red-team: проверяем суффикс ВСЕГДА, иначе ещё не
+            # существующий `graph.py` создался бы как sqlite-база с именем .py.
+            if graph.suffix.lower() not in {".db", ".sqlite", ".sqlite3"}:
+                raise ToolError(
+                    status="error",
+                    message=(
+                        "bootstrap_pipeline: graph_path должен указывать на файл "
+                        f"БД (.db/.sqlite), а не на {graph.name}"
+                    ),
+                )
 
         from src.core.bootstrap_pipeline import run_bootstrap_pipeline
 
