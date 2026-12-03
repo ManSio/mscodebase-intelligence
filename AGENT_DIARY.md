@@ -2441,3 +2441,5 @@ WARNING. Вложенные junction удаляются как ссылки (`re
 `Path.resolve`, `db_root`-junction — fail-closed: сброс отклоняется, lock не рвётся (первая версия удаляла ссылку и разрывала привязку lock↔путь). Корневой коммит
 проверен эмпирически: `git log --name-only` отдаёт его файлы (замечание
 red-team про `--root` не подтвердилось).
+
+**Merge:** PR #160 → main, commit `0a9266a` (PR-2, 20 files).
