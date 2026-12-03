@@ -591,9 +591,24 @@ class ResourceMonitor:
                 "cpu_pct": round(snap.cpu_percent, 1),
                 "pid": os.getpid(),
             }
-            self._CRASH_LOG.write_text(
-                __import__('json').dumps(data), encoding='utf-8'
-            )
+            # P2-4 (аудит 2026-12-03): write_text = truncate + write, поэтому
+            # читатель ловил пустой файл (RT-9: 37 частичных чтений на 8825).
+            # Пишем во временный файл и подменяем атомарно.
+            import json as _json
+            import os as _os
+
+            payload = _json.dumps(data)
+            tmp = self._CRASH_LOG.with_name(self._CRASH_LOG.name + f".{os.getpid()}.tmp")
+            try:
+                tmp.write_text(payload, encoding="utf-8")
+                _os.replace(tmp, self._CRASH_LOG)
+            finally:
+                # B-ревью: os.replace может упасть (PermissionError на Windows),
+                # временный файл не должен копиться по одному на PID.
+                try:
+                    tmp.unlink(missing_ok=True)
+                except OSError:
+                    pass
         except Exception as _e:
             logger.warning("exception", exc_info=True)
             pass

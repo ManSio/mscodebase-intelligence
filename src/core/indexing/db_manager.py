@@ -502,6 +502,15 @@ class LanceDBManager:
             True если таблица пересоздана (в т.ч. через fresh path).
         """
         with self._write_lock:
+            # Блокер ревью 2026-12-03: read-only процесс (P2) пересоздавал БД
+            # живого писателя (P1) — release() при `_acquired=False` no-op,
+            # затем rmtree. Разрешаем только держателю lock-а.
+            if self._db_lock is None or not self._db_lock.is_held():
+                raise RuntimeError(
+                    "recreate_table_physical: отклонено — этот процесс не держит "
+                    "PID-lock БД (read-only окно). Пересоздание удалило бы индекс "
+                    "живого писателя."
+                )
             self.close_for_maintenance()
             # Освобождаем PID-lock до rmtree: .write_lock держит открытый fd,
             # иначе shutil.rmtree упадёт с PermissionError именно на нём.
@@ -635,6 +644,47 @@ class LanceDBManager:
         """True, если reindex в процессе — search должен fast-fail."""
         return self._reindex_guard.is_set()
 
+    def ensure_write_permission(self, *, wait: bool = False) -> None:
+        """Гарантирует право записи: PID-lock принадлежит этому процессу.
+
+        Единая точка для любой записи в индекс. Если процесс стартовал
+        read-only (другое окно MCP держит БД), запись запрещена: иначе два
+        писателя в один LanceDB/SQLite (аудит 2026-12-03, C10/C21 — read-only
+        экземпляр записывал в общий индекс).
+
+        Args:
+            wait: ``False`` — не ждать живого держателя (``notify_change``
+                обязан отвечать быстро); ``True`` — поведение ``begin_write``.
+
+        Raises:
+            DatabaseLockedError: lock занят живым держателем.
+
+        Источник истины — сам lock, а не кеш-флаг: `tools_reg` отпускает
+        `_db_lock`, не сбрасывая `_pid_lock_acquired`, и прежняя проверка по
+        флагу пропускала запись без lock (ревью 2026-12-03). `DatabaseLock`
+        сбрасывает свой `_acquired` при release, поэтому `is_held()` честен.
+        """
+        lock = getattr(self, "_db_lock", None)
+        if lock is not None and lock.is_held():
+            self._pid_lock_acquired = True
+            return
+        if lock is None:
+            from src.core.error_handler import DatabaseLockedError
+
+            raise DatabaseLockedError(
+                "Запись в БД невозможна: PID-lock не инициализирован."
+            )
+        try:
+            lock.acquire(wait=wait)
+            self._pid_lock_acquired = True
+        except RuntimeError as _lock_err:
+            from src.core.error_handler import DatabaseLockedError
+
+            raise DatabaseLockedError(
+                f"Запись в БД невозможна: база занята другим процессом MCP "
+                f"(read-only режим). {_lock_err}"
+            ) from _lock_err
+
     def begin_write(self):
         """Context manager: эксклюзивный доступ к write/reconnect.
 
@@ -646,18 +696,7 @@ class LanceDBManager:
         захвата здесь, иначе RuntimeError (fail-closed: запись без lock
         означает два писателя → corruption).
         """
-        _ensure_pid_lock = getattr(self, "_pid_lock_acquired", True) is False
-        if _ensure_pid_lock:
-            try:
-                self._db_lock.acquire()
-                self._pid_lock_acquired = True
-            except RuntimeError as _lock_err:
-                from src.core.error_handler import DatabaseLockedError
-
-                raise DatabaseLockedError(
-                    f"Запись в БД невозможна: база занята другим процессом MCP "
-                    f"(read-only режим). {_lock_err}"
-                ) from _lock_err
+        self.ensure_write_permission(wait=True)
         return self._write_lock
 
     def begin_run(self):

@@ -2344,3 +2344,24 @@ PID-lock, KNOWN_ISSUES 2026-11-16); first `get_health_report` 9028→986 мс, �
 **Побочно:** `tests/test_no_console_windows.py` сканировал файловую систему, а не индекс git → краснел от gitignored scratch (3 файла от 23–26.07 перенесены в `%TEMP%`, не удалены). Скан ограничен `git ls-files`; доказано: 3 passed → мутация в трекнутом файле → 1 failed → 3 passed.
 
 **Не сделано:** гейт не подключён к pre-push (на машине без `~/.config/opencode` будет `rc=2` — это UNMEASURED, не pass).
+
+## [2026-12-03] Аудит MCP: write-gate, read-escape, ghost-чанки, git-канал
+
+**Симптом:** read-only экземпляр MCP писал в общий индекс (8/8 записали при одном lock);
+`notify_change` отвечал «Queued» из read-only окна; `read_live_file` читал `C:\Windows\win.ini`;
+удалённые файлы оставались в поиске; `codebase(action="git")` отдавал верхушку на 313 коммитов назад;
+`get_logs` возвращал `sk-ant-…` дословно; `crash.json` читался частично (37/8825).
+
+**Root cause:** право записи объявлялось флагом (`write_capable`) и не проверялось на пути записи;
+удаление не доходило до слоёв; `restricted_read` был выключен по умолчанию; `fetch_commits` отдавал
+старые первыми, кеш не сверялся с HEAD; общий файл писался truncate+write.
+
+**Fix:** `ensure_write_permission()` в `_index_single_file` / `index_project` / `notify_change`;
+`remove_file_from_index()` (SQLite+FTS5+LanceDB+symbols); `require_active_project()` для dev-тулов;
+`read_live_file` fail-closed; `tmp+os.replace`; `redact()` в `get_logs`; `is_stale()` + `_newest_first`.
+
+**Guard:** `experiments/mcp-audit-2026-12-03/red/red_tests.py` 9/9 (было 1/9; каталог в личном
+git-ignore, локально виден), `tests/test_write_gate_wiring.py`, `tests/test_audit_regressions.py`,
+`test_commit_memory_order.py`, `test_dev_tools_scope.py`; P-093/094/097..P-100 в реестре.
+
+**Не сделано:** watcher-удаление (только явный notify_change); P2-1/2/3/5/7 (investigate, impact, хранение, наблюдаемость, дефис).

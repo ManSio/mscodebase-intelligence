@@ -99,10 +99,51 @@ class NotifyChangeTool(MCPTool):
                 return f"❌ Refusing to index a system directory: {root}"
         except ImportError:
             pass
-        rel_path = self._resolve_and_validate_path(file_path, root)
         # Multi-window (INC-6BCB): per-project Indexer.
         indexer = self.resolve_indexer(explicit_project_root=str(root))
 
+        # P0-1/P1-1 (аудит 2026-12-03): «✅ Queued» нельзя возвращать процессу,
+        # который не имеет права записи. Иначе read-only экземпляр писал в
+        # общий индекс, а пользователь видел успех.
+        _dbm = getattr(indexer, "db_manager", None)
+        if _dbm is not None:
+            try:
+                _dbm.ensure_write_permission(wait=False)
+            except Exception as _ro_err:  # noqa: BLE001 — отказ с причиной
+                return (
+                    "❌ Не проиндексировано: база занята другим процессом MCP "
+                    f"(read-only). {_ro_err}"
+                )
+
+        # P1-2 (аудит 2026-12-03): файл удалён — убрать его из индекса.
+        # Раньше notify_change падал «File does not exist», чанки оставались,
+        # и поиск отдавал несуществующий путь (C11/C20, RT-4).
+        _raw_target = Path(file_path)
+        _candidate = (
+            _raw_target.resolve()
+            if _raw_target.is_absolute()
+            else (root / _raw_target).resolve()
+        )
+        if not _candidate.exists():
+            try:
+                _rel_missing = str(_candidate.relative_to(root)).replace("\\", "/")
+            except ValueError:
+                return f"❌ Файл вне проекта: {file_path}"
+            removed = await asyncio.to_thread(
+                indexer.remove_file_from_index, _rel_missing
+            )
+            if removed is None:
+                return (
+                    f"⚠️ Файл удалён из индекса частично: {_rel_missing}. "
+                    "Часть слоёв не ответила — подробности в логе."
+                )
+            return (
+                f"🗑️ Удалён из индекса: {_rel_missing}"
+                if removed
+                else f"ℹ️ Файла нет и в индексе его не было: {_rel_missing}"
+            )
+
+        rel_path = self._resolve_and_validate_path(file_path, root)
         # Получаем контент из LSP VFS или с диска
         content, source = await self._get_content(rel_path)
 
@@ -369,6 +410,22 @@ class IndexProjectDirTool(MCPTool):
             )
             return f"❌ Не удалось открыть проект {target_path.name}: {exc}"
         services = self._services
+
+        # P0-1 (ревью 2026-12-03): не отвечаем «запущена», если писать нельзя.
+        # Гейт внутри index_project сработал бы уже в фоновом потоке, а агент
+        # увидел бы успешный старт.
+        _dbm = getattr(indexer, "db_manager", None)
+        if _dbm is not None:
+            try:
+                _dbm.ensure_write_permission(wait=False)
+            except Exception as _ro_err:  # noqa: BLE001 — отказ с причиной
+                _set_job(
+                    key, state="error", error=str(_ro_err), finished_at=time.time()
+                )
+                return (
+                    "❌ Индексация не запущена: база занята другим процессом MCP "
+                    f"(read-only). {_ro_err}"
+                )
 
         # Уведомления хосту: раньше полная индексация шла молча, и агент мог
         # только опрашивать progress вручную (замер 2026-11-16: notifications=0).

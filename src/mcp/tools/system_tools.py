@@ -312,18 +312,26 @@ class GetLogsTool(MCPTool):
             }
 
         log_summary = get_log_summary(target_path)
+        # P2-6 (аудит 2026-12-03): логи — канал доставки, в них бывают ключи.
+        # RT-6: строка с `sk-ant-…` возвращалась дословно.
+        from src.core.redact import redact
+
         if isinstance(log_summary, str):
-            return {"status": "ok", "summary": log_summary}
+            return {"status": "ok", "summary": redact(log_summary)}
 
         errors = (
             get_recent_errors(target_path)
             if hasattr(get_recent_errors, "__call__")
             else []
         )
+        errors = errors[:20]
+        for err in errors:
+            if isinstance(err, dict) and isinstance(err.get("message"), str):
+                err["message"] = redact(err["message"])
         return {
             "status": "ok",
-            "summary": log_summary,
-            "recent_errors": errors[:20],
+            "summary": redact(log_summary),
+            "recent_errors": errors,
         }
 
 
@@ -518,38 +526,53 @@ class ReadLiveFileTool(MCPTool):
 
     @staticmethod
     def _restricted_read() -> bool:
-        return os.environ.get(
-            "MSCODEBASE_RESTRICTED_READ", ""
-        ).strip().lower() in ("1", "true", "yes")
+        """Политика чтения: включена по умолчанию, отключается явным 0.
+
+        Аудит 2026-12-03 (C13-1): раньше значение по умолчанию было «выкл»,
+        поэтому `absolute_path="C:\\Windows\\win.ini"` читался без ограничений.
+        Неизвестное значение трактуется как «вкл» (fail-closed).
+        """
+        value = os.environ.get("MSCODEBASE_RESTRICTED_READ", "").strip().lower()
+        if not value:
+            return True
+        return value not in ("0", "false", "no", "off")
 
     def _indexed_roots(self) -> set[str]:
         try:
             from src.core.di_container import ProjectIndexerRegistry
 
             registry = self._services.resolve(ProjectIndexerRegistry)
-            return {str(p.resolve()).lower() for p in registry.get_all_paths()}
+            # F3 (ревью 2026-12-03): `lower()` неверен на POSIX — сравнение
+            # путей должно быть платформенным, как в project_scope._norm.
+            return {os.path.normcase(str(p.resolve())) for p in registry.get_all_paths()}
         except Exception:  # noqa: BLE001 — no registry means no allowlist
             return set()
 
     def _allowed_explicit_root(
         self, explicit: str
     ) -> tuple[Optional[Path], Optional[dict]]:
-        """Resolve an agent-supplied root, enforcing the restricted-read allowlist.
+        """Resolve an agent-supplied root: active project or an indexed one.
 
-        The allowlist must run for BOTH read forms: the independent review
-        (2026-11-09) showed `absolute_path=...` + `project_root="D:\\"` read any
-        file on the drive with MSCODEBASE_RESTRICTED_READ=1, while the relative
-        form was guarded. One helper, one rule.
+        Red-team 2026-12-03 (R2/R3/R6): пока allowlist был opt-in, вызов
+        `absolute_path=...` с произвольным `project_root` отменял сам guard —
+        границей становился каталог, выбранный вызывающим. Теперь правило
+        безусловное: явный корень обязан быть активным или проиндексированным.
         """
         if not explicit:
             return None, None
         root = Path(explicit).resolve()
-        if self._restricted_read() and str(root).lower() not in self._indexed_roots():
+        allowed = self._indexed_roots()
+        try:
+            active = self.resolve_indexer().project_path.resolve()
+            allowed.add(os.path.normcase(str(active)))
+        except Exception:  # noqa: BLE001 — нет активного: остаётся только реестр
+            pass
+        if os.path.normcase(str(root)) not in allowed:
             return None, {
                 "status": "error",
                 "message": (
-                    "Restricted read: project_root is not one of the indexed "
-                    "projects"
+                    "Restricted read: project_root is not the active project "
+                    "and is not indexed"
                 ),
             }
         return root, None
@@ -602,6 +625,21 @@ class ReadLiveFileTool(MCPTool):
                     return {
                         "status": "error",
                         "message": f"Restricted read: path outside project root: {target}",
+                    }
+                if root is None:
+                    # B2 ревью: если корень не резолвится (cold start / self-index),
+                    # нельзя проверить containment — отказ, не чтение.
+                    logger.warning(
+                        "read_live_file: cannot resolve project root — refusing "
+                        "absolute_path %s",
+                        target,
+                    )
+                    return {
+                        "status": "error",
+                        "message": (
+                            "Restricted read: cannot resolve project root; "
+                            "absolute_path is refused"
+                        ),
                     }
         elif file_path:
             explicit_root, error = self._allowed_explicit_root(project_root)

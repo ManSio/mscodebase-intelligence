@@ -33,12 +33,26 @@ if str(PROJECT_ROOT) not in sys.path:
 SESSION_DATA_ROOT = Path(tempfile.mkdtemp(prefix="mscb-tests-data-"))
 os.environ["MSCODEBASE_DATA_DIR"] = str(SESSION_DATA_ROOT)
 
+# Git isolation (2026-12-03): тесты не должны наследовать глобальный git-config
+# машины. Глобальный `core.hooksPath` (протокольные хуки) утекал в временные
+# репозитории тестов и ронял `git commit` — 3 теста падали не из-за продукта,
+# а из-за настройки машины. Фикстуры создают свою identity сами.
+_GIT_ISOLATION_DIR = Path(tempfile.mkdtemp(prefix="mscb-tests-git-"))
+_GIT_CONFIG_FILE = _GIT_ISOLATION_DIR / "gitconfig"
+_GIT_CONFIG_FILE.write_text(
+    "[user]\n\temail = test@example.invalid\n\tname = MSCodeBase Tests\n",
+    encoding="utf-8",
+)
+os.environ["GIT_CONFIG_GLOBAL"] = str(_GIT_CONFIG_FILE)
+os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
+
 
 def _cleanup_session_data_root() -> None:
     import logging
 
     logging.shutdown()
     shutil.rmtree(SESSION_DATA_ROOT, ignore_errors=True)
+    shutil.rmtree(_GIT_ISOLATION_DIR, ignore_errors=True)
 
 
 atexit.register(_cleanup_session_data_root)

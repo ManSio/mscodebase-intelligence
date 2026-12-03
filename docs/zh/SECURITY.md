@@ -81,9 +81,12 @@ Defense-in-depth for agent tools."** 启用它等同于在你的账号下授予�
   检测、`.gitignore` 模式），真正的路径包含是下面那些显式的 `is_relative_to`
   检查。不要把环境标志当作生效的安全控制。
 - 路径包含只在真正重要的地方强制，通过 `Path.resolve()` + `is_relative_to`：
-  `read_live_file` 在 `MSCODEBASE_RESTRICTED_READ=true` 时（默认关闭——项目之外的
-  绝对路径可读）、`grep_code`（必须留在项目根内）、上传目标，以及
+  `read_live_file`（`MSCODEBASE_RESTRICTED_READ` 自 2026-12-03 起默认**开启**——
+  项目之外的绝对路径会被拒绝；设为 `0` 仅关闭 `absolute_path` 的检查）、`grep_code`
+  （必须留在项目根内）、上传目标，以及
   `autonomous_fix`。
+- 这是**护栏，而不是授权边界**：能够调用 `set_project`（或索引其他目录）的代理
+  可以扩大受信任集合。它防止误读，而不是防止刻意恶意的本地代理。
 - 拒绝自我索引：`resolve_indexer_for_request()` 会拒绝扩展目录与 MCP 安装路径，
   而不是悄悄索引自己的代码。
 - 索引器跳过 `.git`、系统目录、二进制文件、压缩文件、超大文件、`.gitignore`

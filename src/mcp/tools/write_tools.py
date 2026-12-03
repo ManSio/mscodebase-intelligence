@@ -302,6 +302,19 @@ class WriteTool(MCPTool):
         """
         # Per-call target project. WriteTool is created per hub call, so this
         # attribute cannot leak between concurrent requests.
+        # P3 (red-team 2026-12-03): write-действия обязаны выполняться только в
+        # активном проекте; `project_root` — не граница, а согласованность.
+        if project_root and action in {
+            "rename", "move", "safe_delete", "replace",
+            "insert_before", "insert_after",
+        }:
+            from src.core.project_scope import require_active_project
+
+            _target, _scope_err = require_active_project(project_root)
+            if _scope_err is not None:
+                return _scope_err
+            project_root = str(_target)
+
         if project_root:
             _root = Path(project_root).resolve()
             if not _root.is_dir():
@@ -337,7 +350,7 @@ class WriteTool(MCPTool):
         # Вызываем хендлер с параметрами (без служебных ключей)
         kwargs = {k: v for k, v in locals().items()
                   if k not in ('self', 'action', 'handler', 'kwargs', 'action_map',
-                               'project_root')}
+                               'project_root', '_target', '_scope_err')}
         return await handler(**kwargs)
 
     def _write_indexer(self):

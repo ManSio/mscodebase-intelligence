@@ -208,6 +208,16 @@ class ScanChangesTool(MCPTool):
     async def execute(
         self, project_root: str, kwargs: Optional[Dict[str, Any]] = None
     ) -> dict:
+        # Блокер ревью 2026-12-03: scan_changes(X) → switch_project(X) →
+        # index_project(X) писал базу чужого проекта, потому что `switch_db`
+        # перепривязывает db_path, но не `_db_lock`. Пишем только в активный.
+        from src.core.project_scope import require_active_project
+
+        target, scope_error = require_active_project(project_root)
+        if scope_error is not None:
+            return {"status": "error", "message": scope_error}
+        project_root = str(target)
+
         target_path = Path(project_root).resolve()
         if not target_path.exists():
             return {

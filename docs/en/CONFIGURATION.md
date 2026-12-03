@@ -104,7 +104,7 @@ path and LSP.
 | Variable | Default | Effect |
 |---|---|---|
 | `MSCODEBASE_TRUSTED_ROOTS` | project root | Paths tools may read/write |
-| `MSCODEBASE_RESTRICTED_READ` | off | Restrict reads to trusted roots |
+| `MSCODEBASE_RESTRICTED_READ` | on | Restrict reads to trusted roots (`0` disables) |
 | `MSCODEBASE_SANDBOX_MODE` | off | Extra write restrictions |
 | `MSCODEBASE_ALLOW_SELF_INDEX` | off | Allow indexing the server's own checkout (CI only) |
 | `MSCODEBASE_ACK_SECRET` | derived | HMAC secret for `ack_impact` tokens |
