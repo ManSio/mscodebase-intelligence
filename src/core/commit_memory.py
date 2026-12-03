@@ -74,6 +74,77 @@ class CommitMemory:
         except Exception as e:
             logger.warning(f"Failed to save commit cache: {e}")
 
+    def _git_dirs(self) -> tuple[Path, Path]:
+        """(admin_dir, common_dir) — с учётом linked worktree.
+
+        В worktree `.git` — файл `gitdir: <main>/.git/worktrees/<name>`;
+        в admin-каталоге есть `HEAD`/`logs`, но объектов там нет: они в
+        common-каталоге, на который указывает `commondir` (`../..`).
+        Ревью 2026-12-03: без `commondir` история worktree пустая.
+        """
+        git_dir = self.project_path / ".git"
+        if git_dir.is_file():
+            try:
+                content = git_dir.read_text("utf-8", errors="replace").strip()
+            except OSError:
+                return git_dir, git_dir
+            if content.startswith("gitdir:"):
+                target = Path(content.split(":", 1)[1].strip())
+                git_dir = (
+                    target if target.is_absolute()
+                    else (self.project_path / target).resolve()
+                )
+        common = git_dir
+        commondir = git_dir / "commondir"
+        if commondir.is_file():
+            try:
+                rel = commondir.read_text("utf-8", errors="replace").strip()
+            except OSError:
+                rel = ""
+            if rel:
+                common = (git_dir / rel).resolve()
+        return git_dir, common
+
+    def _reflog_path(self) -> Path:
+        admin, common = self._git_dirs()
+        for base in (admin, common):
+            candidate = base / "logs" / "HEAD"
+            if candidate.is_file():
+                return candidate
+        return admin / "logs" / "HEAD"
+
+    def current_head(self) -> str:
+        """Текущий HEAD из reflog (последняя строка с ненулевым new-hash)."""
+        reflog = self._reflog_path()
+        try:
+            lines = reflog.read_text("utf-8", errors="replace").strip().splitlines()
+        except OSError:
+            return ""
+        for line in reversed(lines):
+            parts = line.split(" ", 2)
+            if len(parts) >= 2:
+                head = parts[1].strip()
+                if len(head) >= 10 and head.count("0") != len(head):
+                    return head
+        return ""
+
+    def is_stale(self) -> bool:
+        """Кеш отстал от HEAD? (P1-4: раньше кеш не сверялся вовсе).
+
+        Не смогли прочитать HEAD — считаем кеш УСТАРЕВШИМ (fail-closed):
+        без reflog свежесть недоказуема, а старая выдача хуже пустой.
+        """
+        if not self._commits:
+            return True
+        head = self.current_head()
+        if not head:
+            # Red-team 2026-12-03: без reflog нельзя доказать свежесть —
+            # fail-closed (раньше кеш считался вечно свежим).
+            return True
+        # fetch_commits складывает от старых к новым (контракт тестов) —
+        # свежий коммит это последний элемент.
+        return self._commits[-1].get("hash") != head
+
     def _load_commit_files_bulk(self, limit: int) -> None:
         """Один `git log --name-only` вместо `diff-tree` на каждый коммит.
 
@@ -164,16 +235,20 @@ class CommitMemory:
         """
         import zlib
 
-        git_dir = self.project_path / '.git'
-        reflog_path = git_dir / 'logs' / 'HEAD'
+        admin, common = self._git_dirs()
+        reflog_path = self._reflog_path()
         if not reflog_path.exists():
-            logger.warning(f".git/logs/HEAD not found: {reflog_path}")
+            logger.warning(f"git reflog not found: {reflog_path}")
+            # Ревью 2026-12-03 (F1): нельзя оставлять старый кэш в памяти —
+            # is_stale()=True, а канал рендерил _commits и отдавал старую верхушку.
+            self._commits = []
             return []
 
         try:
             reflog_raw = reflog_path.read_text('utf-8', errors='replace')
         except Exception as e:
             logger.error(f"Failed to read reflog: {e}")
+            self._commits = []  # F1: не отдавать старый кэш при нечитаемом reflog
             return []
 
         lines = reflog_raw.strip().split('\n')
@@ -183,7 +258,6 @@ class CommitMemory:
         self._load_commit_files_bulk(limit)
 
         commits = []
-        seen_hashes: set = set()
 
         for line in recent:
             if not line.strip():
@@ -195,16 +269,17 @@ class CommitMemory:
             # Пропускаем нулевые хеши (merge, initial)
             if len(new_hash) < 10 or new_hash.count('0') == len(new_hash):
                 continue
-            if new_hash in seen_hashes:
-                continue
-            seen_hashes.add(new_hash)
+
+            # Дедуп — ПОСЛЕ цикла, по последнему вхождению (HEAD может вернуться
+            # на старый коммит: `git checkout`/`reset --hard`). Ранний `continue`
+            # по `seen_hashes` отбрасывал новый HEAD как «дубль» (ревью #5).
 
             # Парсим reflog: "old_hash new_hash committer <timestamp> tz\tmessage"
             rest = parts[2] if len(parts) > 2 else ''
             reflog_msg = rest.split('\t', 1)[-1] if '\t' in rest else ''
 
-            # Читаем объект коммита из .git/objects/
-            obj_path = git_dir / 'objects' / new_hash[:2] / new_hash[2:]
+            # Читаем объект коммита из common-каталога (worktree-safe)
+            obj_path = common / 'objects' / new_hash[:2] / new_hash[2:]
             if not obj_path.exists():
                 continue
 
@@ -262,6 +337,12 @@ class CommitMemory:
 
             if len(commits) >= limit:
                 break
+
+        # HEAD может указывать на старый коммит (`git checkout`/`reset --hard`):
+        # при дедупе сохраняем ПОСЛЕДНЕЕ вхождение, иначе _commits[-1] != HEAD,
+        # канал показывает старую верхушку, а is_stale() — вечно True (ревью #5).
+        last_index = {c["hash"]: i for i, c in enumerate(commits)}
+        commits = [c for i, c in enumerate(commits) if last_index[c["hash"]] == i]
 
         self._commits = commits
         self._save_cache()

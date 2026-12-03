@@ -35,11 +35,16 @@ def register_dev_tools(mcp_app) -> None:
             from pathlib import Path
 
             from src.core.doc_generator import DocGenerator
+            from src.core.project_scope import require_active_project
+
+            target, scope_error = require_active_project(project_root)
+            if scope_error is not None:
+                return _error_json(_ErrorCode.VALIDATION, scope_error)
 
             dg = DocGenerator()
-            root = Path(project_root).resolve()
+            root = Path(target).resolve()
             output_dir = str(root / "docs" / "generated")
-            filepath = dg.generate(project_root, output_dir=output_dir)
+            filepath = dg.generate(str(target), output_dir=output_dir)
 
             # Статистика из сохранённого файла
             saved = Path(filepath)
@@ -85,10 +90,15 @@ def register_dev_tools(mcp_app) -> None:
             Результат: новая версия или dry-run отчёт.
         """
         try:
+            from src.core.project_scope import require_active_project
             from src.core.version_manager import VersionManager
 
+            target, scope_error = require_active_project(project_root)
+            if scope_error is not None:
+                return _error_json(_ErrorCode.VALIDATION, scope_error)
+
             vm = VersionManager()
-            result = vm.bump(project_root, part=part, dry_run=dry_run)
+            result = vm.bump(str(target), part=part, dry_run=dry_run)
             logger.info("bump_version: %s (dry_run=%s)", result, dry_run)
             return result
         except Exception as e:
@@ -112,15 +122,21 @@ def register_dev_tools(mcp_app) -> None:
         """
         try:
             from src.core.auto_doc_updater import AutoDocUpdater
+            from src.core.project_scope import require_active_project
+
+            target, scope_error = require_active_project(project_root)
+            if scope_error is not None:
+                return _error_json(_ErrorCode.VALIDATION, scope_error)
 
             updater = AutoDocUpdater()
+            root_str = str(target)
             if action == "check":
-                result = updater.check_staleness(project_root)
+                result = updater.check_staleness(root_str)
             elif action == "verify":
-                result = updater.verify_references(project_root)
+                result = updater.verify_references(root_str)
             else:
-                result = updater.update_all(project_root)
-            logger.info("auto_update_docs: %s (%s)", action, project_root)
+                result = updater.update_all(root_str)
+            logger.info("auto_update_docs: %s (%s)", action, root_str)
             return result
         except Exception as e:
             logger.error(f"auto_update_docs failed: {e}")
@@ -143,16 +159,22 @@ def register_dev_tools(mcp_app) -> None:
         """
         try:
             from src.core.git_hooks_installer import GitHooksInstaller
+            from src.core.project_scope import require_active_project
+
+            target, scope_error = require_active_project(project_root)
+            if scope_error is not None:
+                return _error_json(_ErrorCode.VALIDATION, scope_error)
 
             installer = GitHooksInstaller()
+            root_str = str(target)
             if action == "uninstall":
-                result = installer.uninstall(project_root)
+                result = installer.uninstall(root_str)
             elif action == "status":
-                result = installer.check_status(project_root)
+                result = installer.check_status(root_str)
             else:
-                result = installer.install(project_root)
+                result = installer.install(root_str)
 
-            logger.info("install_git_hooks: %s (%s)", action, project_root)
+            logger.info("install_git_hooks: %s (%s)", action, root_str)
             return result
         except Exception as e:
             logger.error(f"install_git_hooks failed: {e}")

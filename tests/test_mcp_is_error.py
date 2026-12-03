@@ -211,6 +211,9 @@ class TestInlineToolsUseTheEnvelope:
         assert _is_error(result) is True
         payload = json.loads(_text(result))
         assert payload["ok"] is False
-        assert payload["error"]["code"] == "INTERNAL_ERROR"
+        # С 2026-12-03 (P1-3) чужой/несуществующий project_root отсекается
+        # границей require_active_project → это VALIDATION, а не INTERNAL.
+        # Инвариант теста — «сбой помечен конвертом», а не конкретный код.
+        assert payload["error"]["code"] in {"VALIDATION_FAILED", "INTERNAL_ERROR"}
         assert payload["error"]["next_action"]
 

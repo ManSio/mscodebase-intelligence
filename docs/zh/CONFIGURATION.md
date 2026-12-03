@@ -102,7 +102,7 @@
 | 变量 | 默认值 | 作用 |
 |---|---|---|
 | `MSCODEBASE_TRUSTED_ROOTS` | 项目根目录 | 工具可读写的路径 |
-| `MSCODEBASE_RESTRICTED_READ` | 关闭 | 把读取限制在受信任根目录内 |
+| `MSCODEBASE_RESTRICTED_READ` | 开启 | 把读取限制在受信任根目录内（`0` 关闭） |
 | `MSCODEBASE_SANDBOX_MODE` | 关闭 | 额外的写限制 |
 | `MSCODEBASE_ALLOW_SELF_INDEX` | 关闭 | 允许索引服务器自身的 checkout（仅 CI） |
 | `MSCODEBASE_ACK_SECRET` | 派生 | `ack_impact` 令牌的 HMAC 密钥 |

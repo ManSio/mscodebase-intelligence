@@ -18,6 +18,18 @@ from src.core.di_container import ServiceCollection
 from src.core.error_handler import error_boundary
 from src.mcp.tools.base import MCPTool
 
+
+def _newest_first(commits: list[dict], limit: int) -> list[dict]:
+    """Последние `limit` коммитов в порядке «свежие первыми».
+
+    `CommitMemory.fetch_commits` отдаёт старые→новые (на это опираются его
+    тесты), а канал истории обязан начинаться с HEAD (P1-4).
+    """
+    if not commits or limit <= 0:
+        return []
+    tail = commits[-limit:]
+    return list(reversed(tail))
+
 logger = logging.getLogger("mscodebase_server.git_tools")
 
 
@@ -176,12 +188,16 @@ class GetCommitHistoryTool(MCPTool):
         if not target_path.exists():
             return {"status": "error", "message": f"Path does not exist: {target_path}"}
 
-        # CommitMemory с кэшем на диске — git log вызывается 1 раз за сессию
+        # CommitMemory с кэшем на диске — git log вызывается 1 раз за сессию.
+        # P1-4 (аудит 2026-12-03): сверяем кеш с HEAD, иначе канал отдаёт
+        # верхушку двухнедельной давности (313 коммитов разницы).
         memory = CommitMemory(target_path)
-        if not memory._commits:
-            memory.fetch_commits(limit=limit)
+        if memory.is_stale():
+            memory.fetch_commits(limit=max(limit, 100))
 
-        commits = memory._commits[:limit] if memory._commits else []
+        # fetch_commits отдаёт старые→новые (контракт CommitMemory), а канал
+        # обязан показывать свежие первыми — иначе «верхушка» = начало окна.
+        commits = _newest_first(memory._commits, limit)
         stats = memory.get_stats()
 
         # Форматируем коммиты для ответа

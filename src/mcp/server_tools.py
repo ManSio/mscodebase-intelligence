@@ -817,6 +817,16 @@ def _register_inline_tools(mcp, services):
                     "db_manager not found on indexer",
                     details={"tool": "refresh_db_connection"},
                 )
+            # Red-team 2026-12-03: reset_connection может дропнуть/создать
+            # таблицу и прогнать миграции — это запись. Только держатель lock.
+            _lock = getattr(db_manager, "_db_lock", None)
+            if _lock is None or not _lock.is_held():
+                return error_json(
+                    ErrorCode.DATABASE_LOCKED,
+                    "refresh_db_connection отклонён: этот процесс не держит "
+                    "PID-lock БД (read-only окно).",
+                    details={"tool": "refresh_db_connection"},
+                )
             db_manager.reset_connection()
             count = db_manager.table.count_rows() if db_manager.table else 0
             # Consistency Engine (WS2): соединение пересоздано успешно.

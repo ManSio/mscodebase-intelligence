@@ -131,6 +131,38 @@ async def write_tool(mock_services, symbol_index):
     await tool.close()
 
 
+@pytest.mark.asyncio
+async def test_write_refuses_foreign_project_root(write_tool, tmp_path, monkeypatch):
+    """P3 (red-team 2026-12-03): `codebase(action=...)` не пишет вне активного.
+
+    До фикса любой пользовательский каталог принимался как project_root,
+    а SystemArtifacts был единственной границей.
+    """
+    active = tmp_path / "active"
+    foreign = tmp_path / "foreign"
+    active.mkdir()
+    foreign.mkdir()
+    victim = foreign / "victim.py"
+    victim.write_text("X = 1\n", encoding="utf-8")
+
+    monkeypatch.setattr(
+        "src.core.project_resolution.resolve_project_root", lambda: active
+    )
+
+    result = await write_tool.execute(
+        action="replace",
+        symbol="X",
+        new_code="X = 2\n",
+        file_path=str(victim),
+        project_root=str(foreign),
+        apply=True,
+    )
+
+    assert isinstance(result, str)
+    assert "вне активного проекта" in result or "Modification guard" in result
+    assert victim.read_text(encoding="utf-8") == "X = 1\n"
+
+
 # ── WriteTool._action_rename ──────────────────────────────────────────
 
 

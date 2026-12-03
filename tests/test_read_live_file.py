@@ -66,9 +66,28 @@ async def test_restricted_read_allows_inside_root(tmp_path, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_restricted_read_off_keeps_legacy_behavior(tmp_path, monkeypatch):
-    """По умолчанию (без env) absolute_path вне корня читается как раньше."""
+async def test_restricted_read_defaults_to_blocking(tmp_path, monkeypatch):
+    """P0-3 (аудит 2026-12-03): без env absolute_path вне корня запрещён.
+
+    Раньше значение по умолчанию было «выкл» — `C:\\Windows\\win.ini`
+    читался без ограничений (C13-1/RT-3). Контракт изменён на fail-closed.
+    """
     monkeypatch.delenv("MSCODEBASE_RESTRICTED_READ", raising=False)
+    root = tmp_path / "project"
+    root.mkdir()
+    outside = tmp_path / "outside.txt"
+    outside.write_text("legacy", encoding="utf-8")
+
+    tool = _make_tool(root)
+    res = await _run(tool, absolute_path=str(outside))
+
+    assert res["status"] == "error"
+
+
+@pytest.mark.asyncio
+async def test_restricted_read_explicit_zero_keeps_legacy_behavior(tmp_path, monkeypatch):
+    """Явный MSCODEBASE_RESTRICTED_READ=0 возвращает прежнее поведение."""
+    monkeypatch.setenv("MSCODEBASE_RESTRICTED_READ", "0")
     root = tmp_path / "project"
     root.mkdir()
     outside = tmp_path / "outside.txt"

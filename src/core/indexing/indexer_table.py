@@ -556,8 +556,11 @@ class IndexerTableMixin:
             logger.info(f"🗑️ Удалён файл: {rel_path_str}")
             return True
         except Exception as e:
-            logger.debug(f"delete_file() не нашёл запись {rel_path_str}: {e}")
-            return False
+            # Ревью 2026-12-03: `False` неотличим от «записи не было», из-за чего
+            # сбой LanceDB-слоя выдавался за успешное удаление. Пробрасываем —
+            # `remove_file_from_index` превратит это в «частично удалён».
+            logger.warning(f"delete_file() failed for {rel_path_str}: {e}")
+            raise
 
     async def search_async(
         self,

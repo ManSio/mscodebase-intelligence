@@ -6,9 +6,10 @@
 Дизайн (Тумблер: core-интерфейс, provider-детали):
 - Вся логика в src/core/bootstrap_pipeline.run_bootstrap_pipeline() —
   sync, детерминированный, JSON-сериализуемый BootstrapPipelineStats.
-- Тул только: (1) резолвит project_root (явный → active project из registry),
-  (2) делегирует в asyncio.to_thread (pytest-субпроцесс НЕ блокирует
-  event loop JSON-RPC), (3) возвращает as_dict()-отчёт.
+- Тул только: (1) проверяет, что project_root — активный проект (иначе отказ;
+  src/core/project_scope.py), (2) делегирует в asyncio.to_thread
+  (pytest-субпроцесс НЕ блокирует event loop JSON-RPC), (3) возвращает
+  as_dict()-отчёт.
 
 Не назначает timeout_ms на error_boundary: лимит реального прогона задаётся
 trace_timeout (default 600s из MSCODEBASE_BOOTSTRAP_TRACE_TIMEOUT) — это
@@ -46,20 +47,34 @@ class BootstrapPipelineTool(MCPTool):
         trace_timeout: Optional[float] = None,
         **kwargs: Any,
     ) -> Dict:
-        # multi-window: явный проект приоритетнее, иначе active project из registry.
-        root = self._resolve_project_root(project_root)
-        if root is None:
-            raise ToolError(
-                status="error",
-                message="bootstrap_pipeline: project_root не определён",
-                detail=(
-                    "Передайте project_root явно, либо откройте проект в Zed "
-                    "(LSP запишет его в bridge)."
-                ),
-            )
+        # W3 (red-team 2026-12-03): bootstrap пишет graph_path и запускает pytest
+        # с `cwd=project_root`/`-p` плагинами. Граница — только активный проект,
+        # а src/graph обязаны лежать внутри него.
+        from src.core.project_scope import require_active_project
+
+        _active = None
+        try:
+            _active = Path(self.resolve_indexer().project_path).resolve()
+        except Exception:  # noqa: BLE001 — нет индексера: решаем по env/активному
+            _active = None
+        target, scope_error = require_active_project(
+            project_root, active_root=_active
+        )
+        if scope_error is not None:
+            raise ToolError(status="error", message=scope_error)
+        root = target
 
         src = Path(src_dir).resolve() if src_dir else None
+        if src is not None and not src.is_relative_to(root):
+            raise ToolError(
+                status="error", message=f"bootstrap_pipeline: src_dir вне проекта: {src}"
+            )
         graph = Path(graph_path).resolve() if graph_path else None
+        if graph is not None and not graph.is_relative_to(root):
+            raise ToolError(
+                status="error",
+                message=f"bootstrap_pipeline: graph_path вне проекта: {graph}",
+            )
 
         from src.core.bootstrap_pipeline import run_bootstrap_pipeline
 
@@ -81,17 +96,6 @@ class BootstrapPipelineTool(MCPTool):
             f"TESTS-edges={report['graph'].get('edges_added')}"
         )
         return report
-
-    def _resolve_project_root(self, explicit: str) -> Optional[Path]:
-        if explicit and explicit.strip():
-            p = Path(explicit).resolve()
-            return p if p.is_dir() else None
-        try:
-            idx = self.resolve_indexer()
-            p = getattr(idx, "project_path", None)
-            return Path(p).resolve() if p else None
-        except Exception:  # noqa: BLE001 — fallback: не смогли резолвить → None
-            return None
 
 
 __all__ = ["BootstrapPipelineTool"]

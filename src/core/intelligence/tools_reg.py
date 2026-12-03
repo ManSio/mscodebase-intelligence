@@ -49,6 +49,18 @@ def register_intelligence_tools(mcp_app, intel_layer):
             poll_interval_seconds — рекомендованная задержка перед первым опросом
             estimated_seconds — примерное общее время выполнения
         """
+        # Блокер ревью 2026-12-03: любая переиндексация пишет в БД, поэтому
+        # владение lock проверяется до ветвления. Иначе read-only окно получало
+        # «Indexing Started» для incremental, а отказ приходил позже из job.
+        _idx = getattr(intel_layer, "indexer", None)
+        _dbm = getattr(_idx, "db_manager", None) if _idx else None
+        _lock = getattr(_dbm, "_db_lock", None) if _dbm is not None else None
+        if _lock is None or not _lock.is_held():
+            return (
+                "⚠️ Переиндексация отклонена: этот процесс не держит PID-lock БД "
+                "(read-only окно). Индекс живого писателя не трогаем."
+            )
+
         if mode == "full":
             try:
                 # ── АТОМАРНАЯ очистка БД (фикс INC-6C62 'Not found' при full reindex) ──
@@ -56,8 +68,6 @@ def register_intelligence_tools(mcp_app, intel_layer):
                 # новая таблица наследует цепочку версий со ссылками на мёртвые
                 # фрагменты -> финальная optimize падает с 'Not found'. Вместо этого:
                 # close (mmap) → gc → rmtree директории таблицы → reconnect.
-                _idx = getattr(intel_layer, "indexer", None)
-                _dbm = getattr(_idx, "db_manager", None) if _idx else None
                 if _dbm is not None and hasattr(_dbm, "recreate_table_physical"):
                     # Guard: запрещаем concurrent search читать БД во время очистки
                     if hasattr(_dbm, "set_reindexing"):
@@ -170,6 +180,26 @@ def register_intelligence_tools(mcp_app, intel_layer):
             # 1. СНАЧАЛА закрываем все handle'ы БД (mmap) — до удаления файлов
             _idx = getattr(intel_layer, "indexer", None)
             _dbm = getattr(_idx, "db_manager", None) if _idx else None
+
+            # P0-4 (аудит 2026-12-03): сброс без PID-lock удалял индекс живого
+            # писателя (RT-5: read-only экземпляр снёс 6 файлов). Разрешаем
+            # только держателю lock-а.
+            if _dbm is None or getattr(_dbm, "_db_lock", None) is None:
+                return (
+                    "❌ Сброс индекса отклонён: нет доступа к lock-у БД — "
+                    "нельзя подтвердить, что этот процесс единственный писатель."
+                )
+            try:
+                _held = _dbm._db_lock.is_held()
+            except Exception:  # noqa: BLE001 — не смогли проверить = отказ
+                _held = False
+            if not _held:
+                return (
+                    "❌ Сброс индекса отклонён: база занята другим процессом "
+                    "MCP (read-only). Закройте второе окно или задайте этой "
+                    "сессии свой MSCODEBASE_DATA_DIR."
+                )
+
             if _dbm is not None:
                 try:
                     _dbm.close_for_maintenance()  # close + gc.collect() + sleep(0.5)

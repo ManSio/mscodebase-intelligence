@@ -9,6 +9,7 @@ import asyncio
 import inspect
 import os
 import re
+import sys
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -150,7 +151,13 @@ def test_read_live_file_uses_explicit_project_root(tmp_path):
     (active / "same.txt").write_text("ACTIVE\n", encoding="utf-8")
     (target / "same.txt").write_text("TARGET\n", encoding="utf-8")
 
-    tool = ReadLiveFileTool(_DummyServices())
+    from src.core.di_container import ProjectIndexerRegistry
+
+    class _Registry:
+        def get_all_paths(self):
+            return [target]
+
+    tool = ReadLiveFileTool(_DummyServices({ProjectIndexerRegistry: _Registry()}))
 
     def fake_resolve(self, explicit_project_root=None):
         root = Path(explicit_project_root) if explicit_project_root else active
@@ -165,6 +172,35 @@ def test_read_live_file_uses_explicit_project_root(tmp_path):
 
     assert "TARGET" in explicit
     assert "ACTIVE" in implicit
+
+
+def test_read_live_file_rejects_unindexed_project_root(tmp_path):
+    """R2/R6 (red-team 2026-12-03): явный корень вне активного и не в реестре —
+    отказ. Иначе `absolute_path` + свой `project_root` отменял guard."""
+    active = tmp_path / "active"
+    foreign = tmp_path / "foreign"
+    active.mkdir()
+    foreign.mkdir()
+    (foreign / "secret.txt").write_text("SECRET\n", encoding="utf-8")
+
+    tool = ReadLiveFileTool(_DummyServices())  # реестр пуст
+
+    def fake_resolve(self, explicit_project_root=None):
+        return SimpleNamespace(project_path=active)
+
+    tool.resolve_indexer = fake_resolve.__get__(tool, ReadLiveFileTool)  # type: ignore[method-assign]
+
+    res = asyncio.run(
+        tool.execute(absolute_path=str(foreign / "secret.txt"), project_root=str(foreign))
+    )
+    text = res if isinstance(res, str) else str(res)
+    assert "SECRET" not in text
+    assert (isinstance(res, dict) and res.get("status") == "error") or "Restricted" in text
+
+    res = asyncio.run(tool.execute(file_path="secret.txt", project_root=str(foreign)))
+    text = res if isinstance(res, str) else str(res)
+    assert "SECRET" not in text
+    assert (isinstance(res, dict) and res.get("status") == "error") or "Restricted" in text
 
 
 def test_notify_change_root_prefers_explicit_project_root(tmp_path, monkeypatch):
@@ -847,3 +883,41 @@ def test_live_buffer_shadow_keeps_the_real_path_and_layer(tmp_path):
     blob = " ".join(parsed["chunk_texts"] + parsed["chunk_texts_full"])
     assert not re.search(r"[\\/]Temp[\\/]tmp[^\\/]*\.\w+", blob)
     assert all(meta.get("layer") == "tests" for meta in parsed["chunk_metadatas"])
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX is case-sensitive by design")
+def test_explicit_root_allowlist_is_case_sensitive_on_posix(tmp_path):
+    """F3 (ревью 2026-12-03): на POSIX `str.lower()` склеивал разные каталоги.
+
+    Фальсификатор: оба каталога существуют, в реестре только `proj`, запрос
+    идёт на `PROJ`. Со `str.lower()` allowlist пропускает `PROJ`, и `secret.txt`
+    читается — тест падает на строке про SECRET. С `os.path.normcase`
+    (identity на POSIX) — отказ allowlist, файл не отдан.
+    """
+    from src.core.di_container import ProjectIndexerRegistry
+
+    root = tmp_path / "proj"
+    variant = tmp_path / "PROJ"
+    root.mkdir()
+    variant.mkdir()
+    (variant / "secret.txt").write_text("TOP-SECRET\n", encoding="utf-8")
+
+    class _Registry:
+        def get_all_paths(self):
+            return [root]
+
+    tool = ReadLiveFileTool(_DummyServices({ProjectIndexerRegistry: _Registry()}))
+
+    def fake_resolve(self, explicit_project_root=None):
+        return SimpleNamespace(project_path=root)
+
+    tool.resolve_indexer = fake_resolve.__get__(tool, ReadLiveFileTool)  # type: ignore[method-assign]
+
+    res = asyncio.run(
+        tool.execute(
+            absolute_path=str(variant / "secret.txt"),
+            project_root=str(variant),
+        )
+    )
+    text = res if isinstance(res, str) else str(res)
+    assert "TOP-SECRET" not in text, "case-variant root was accepted"
+    assert "Restricted read" in text

@@ -534,6 +534,70 @@ class Indexer(IndexerTableMixin):
             logger.warning(f"⚠️ Ошибка парсинга {rel_path_str}: {e}")
             return None
 
+    def remove_file_from_index(self, rel_path_str: str) -> Optional[bool]:
+        """Убирает файл из всех слоёв индекса (P1-2, аудит 2026-12-03).
+
+        Returns:
+            ``True`` — удалён из всех слоёв; ``False`` — записи не было,
+            удалять нечего; ``None`` — удалён частично (слой упал, см. лог).
+
+        Guard: живой файл не удаляется. Red-team 2026-12-03 (D3): файл может
+        быть пересоздан между `exists()` в туле и вызовом; удалять чанки живого
+        файла нельзя.
+        """
+        try:
+            if (self.project_path / rel_path_str).exists():
+                logger.warning(
+                    f"remove_file_from_index refused: file exists on disk: {rel_path_str}"
+                )
+                return False
+        except OSError:
+            pass
+        try:
+            self.db_manager.ensure_write_permission(wait=False)
+        except Exception as exc:  # noqa: BLE001 — read-only не пишет и тут
+            logger.warning(
+                f"remove_file_from_index refused (read-only): {rel_path_str}: {exc}"
+            )
+            return False
+
+        removed = False
+        failures: list[str] = []
+        if self._chunk_store is not None:
+            try:
+                removed = self._chunk_store.delete_file(rel_path_str) > 0 or removed
+            except Exception as exc:  # noqa: BLE001
+                failures.append(f"chunk_store:{exc}")
+        try:
+            with self._table_write_lock:
+                if self.delete_file(rel_path_str):
+                    removed = True
+        except Exception as exc:  # noqa: BLE001
+            failures.append(f"lance:{exc}")
+        try:
+            if self.searcher is not None and hasattr(self.searcher, "remove_from_fts5"):
+                self.searcher.remove_from_fts5(rel_path_str)
+        except Exception as exc:  # noqa: BLE001
+            failures.append(f"fts5:{exc}")
+        try:
+            if self._symbol_index is not None and hasattr(self._symbol_index, "remove_file"):
+                self._symbol_index.remove_file(str(self.project_path / rel_path_str))
+        except Exception as exc:  # noqa: BLE001
+            failures.append(f"symbols:{exc}")
+        if self.searcher is not None and hasattr(self.searcher, "invalidate_cache"):
+            try:
+                self.searcher.invalidate_cache()
+            except Exception:  # noqa: BLE001
+                pass
+        if failures:
+            # Ревью 2026-12-03: нельзя отвечать «удалён», если слой упал.
+            logger.warning(
+                f"remove_file_from_index partial: {rel_path_str} failures={failures}"
+            )
+            return None
+        logger.info(f"🗑️ remove_file_from_index: {rel_path_str} (removed={removed})")
+        return removed
+
     def _index_single_file(
         self,
         full_path: Path,
@@ -542,6 +606,17 @@ class Indexer(IndexerTableMixin):
         source: str = "filesystem",
     ) -> bool:
         """Индексирует один файл: проверка хэша -> IndexPipeline -> запись."""
+        # P0-1 (аудит 2026-12-03): запись без PID-lock запрещена. Процесс,
+        # стартовавший read-only, раньше писал сюда и портил общий индекс.
+        _dbm = getattr(self, "db_manager", None)
+        if _dbm is not None:
+            try:
+                _dbm.ensure_write_permission(wait=False)
+            except Exception as _ro_err:  # noqa: BLE001 — отказ, не падение
+                logger.warning(
+                    f"index_single_file skipped (read-only): {rel_path_str}: {_ro_err}"
+                )
+                return False
         try:
             safe_read_path = self.path_manager.get_safe_path(full_path)
             if content is None:
@@ -863,6 +938,11 @@ class Indexer(IndexerTableMixin):
         phase_callback: Optional[Callable] = None,
     ) -> int:
         """Полная индексация проекта (делегировано IndexProjectRunner)."""
+        # P0-1 (аудит 2026-12-03, B1 ревью): полная индексация пишет в тот же
+        # SQLite/FTS/graph store, что и одиночный файл. Без PID-lock второй
+        # (read-only) сервер индексировал и прунил общий индекс.
+        self.db_manager.ensure_write_permission(wait=False)
+
         # Phase 3: vector reindex запрещён (dense_off=true), но ПУСТОЙ индекс
         # обязан наполняться текстом — иначе гейт готовности вечно «empty» и
         # все инструменты блокируются (инцидент 2026-11-07: 7 314 чанков в

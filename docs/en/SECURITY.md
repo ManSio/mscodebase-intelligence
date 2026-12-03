@@ -91,10 +91,14 @@ honest summary is "AST-validated subprocess, not a jail".
   real path containment is the explicit `is_relative_to` checks below. Do not
   treat the env flags as active security controls.
 - Path containment is enforced where it matters, via `Path.resolve()` +
-  `is_relative_to`: `read_live_file` when `MSCODEBASE_RESTRICTED_READ=true`
-  (default off — an absolute path outside the project is readable), `grep_code`
+  `is_relative_to`: `read_live_file` (`MSCODEBASE_RESTRICTED_READ` defaults to
+  **on** since 2026-12-03 — an absolute path outside the project is refused;
+  `0` disables that check for `absolute_path` only), `grep_code`
   (must stay inside the project root), the upload destination, and
   `autonomous_fix`.
+- This is a **guardrail, not an authorization boundary**: an agent that can call
+  `set_project` (or index another directory) can extend the trusted set. It
+  prevents accidental reads, not a deliberately malicious local agent.
 - Self-indexing is refused: `resolve_indexer_for_request()` rejects the extension
   directory and the MCP install path instead of quietly indexing its own code.
 - The indexer skips `.git`, system dirs, binaries, minified files, oversized
