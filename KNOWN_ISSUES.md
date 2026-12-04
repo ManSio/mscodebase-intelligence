@@ -16,13 +16,33 @@
 - **Fix:** `ensure_write_permission` на всех путях записи; `remove_file_from_index`;
   `require_active_project`; fail-closed чтение; атомарный crash.json; redact логов; `is_stale`.
 - **Guard:** 9/9 интеграционных сценариев, 8 новых тестов в `tests/`, реестр P-093/094/097-100.
-- **Осталось (осознанно, не блокеры):** P2-1 `investigate` (стоп-слова), P2-2 `impact` (архив),
-  P2-3 хранение/GC, P2-5 наблюдаемость, P2-7 дефис в запросе; watcher-удаление.
+- **Осталось (осознанно, не блокеры):** P2-3 хранение/GC, P2-5 наблюдаемость;
+  watcher-удаление.
+- **Закрыто в PR `fix/search-quality`:** P2-1 (частотный фильтр идентификаторов:
+  `gate` 760 чанков не спорит с `precommit`); P2-2 (`docs/research/**`,
+  `archive/**`, `experiments/**` — не call sites; попутно diff нормализует путь);
+  P2-7 (identifier-shaped запрос с дефисом не уходит в docs-only). Каждый фикс
+  с тестом и мутацией; живой probe: топ-1 `tools/verification/gates.py`.
 - **Остаточные риски границ:** allowlist чтения = активный/проиндексированный корень, а
   `set_project`/`index_project_dir` может расширить набор — это ограждение, не авторизация
   (записано в `docs/*/SECURITY.md`); `switch_db`/`reset_connection` не перепривязывают
   `_db_lock` к новому пути (достижимо только через уже гейтнутые пути); `Path.resolve()`
   на UNC — сетевой вызов до проверки границы.
+- **Открыто (red-team 2026-12-04, вне этого PR):** архивный фильтр стоит в
+  `build_call_graph`/`get_call_chain`/`get_architectural_diff`/`_hybrid_call_chain`,
+  но не в `find_references` и `find_all_references` (через него rename пишет
+  файлы): `docs/research/**` может попасть в `meta["callers"]` поиска и быть
+  переименован. Также `graph_query(query_type="deps")` читает
+  `"callers"`, а адаптер отдаёт `callers_chain` — зависимости всегда пусты.
+  Оба дефекта предсуществующие; чинить отдельным PR, чтобы не расширять этот.
+- **Остаточный риск archive-фильтра:** с `project_root` фильтр якорится на
+  верхнеуровневые `docs/research`, `docs/archive`, `archive`, `experiments`,
+  `scripts`, поэтому `src/archive/**` и `tools/scripts/**` — обычный код. Без
+  root (legacy `SymbolIndex` без `index_project`, адаптеры, созданные вне DI)
+  остаётся сегментный fallback: код/проект под таким каталогом потеряет
+  callers. DI-адаптер корень передаёт. Неканонический путь с `..` выше корня
+  диска не классифицируется (fail-open: файл остаётся caller'ом); живые пути
+  приходят из `Path.resolve()`.
 - **Закрыто в PR `fix/mcp-residuals`:** P-102 (lock не отпускается во время wipe;
   `recreate_table_physical` удаляет содержимое, сохраняя `.write_lock`; `intel_reset_index`
   идёт тем же путём); P-103 (`CommitMemory.ensure_fresh()` во всех потребителях, а не только

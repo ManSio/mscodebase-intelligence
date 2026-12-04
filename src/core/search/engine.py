@@ -21,6 +21,7 @@ from src.config.settings import (
 )
 from src.core.indexing.indexer_table import IndexerTableMixin
 from src.core.interfaces.searcher import ISearcher
+from src.core.search.doc_paths import is_doc_path
 from src.providers.reranker.multi_provider import MultiProviderReranker
 from src.providers.reranker.search_result_reranker import SearchResultReranker
 from src.utils.i18n import _
@@ -87,12 +88,129 @@ _NON_CODE_PREFIXES = (
 # KNOWN_ISSUES/docs/adr цитируют имена кода ("class PropagationEngine") и раньше
 # получали тот же boost ×100, что и исходник — доки вытесняли сам код из топа
 # при идентификатор-запросе (fast "PropagationEngine" → 5 doc + 1 code).
-_DOC_SUFFIXES = (".md", ".markdown", ".rst", ".txt", ".ipynb")
+# C24: a token that looks like a code identifier, not an English hyphenated
+# word. Strong evidence: `_`, `/`, `::`, a CLI flag, or a dotted name whose
+# segments start with a letter (`engine.Searcher`, `config.yaml` — but not a
+# version `v1.2.3`). A hyphen is weak: `real2-stress-0` has a letter-digit
+# transition, while `state-of-the-art` / `background-color` are decided by the
+# corpus (an exact occurrence in code keeps the code route).
+_IDENT_DOTTED_RE = re.compile(
+    r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+\.?$"
+)
+_IDENT_HYPHEN_CODE_RE = re.compile(r"[A-Za-z]\d|\d[A-Za-z]")
+_IDENT_ABBREV = frozenset({"e.g.", "i.e.", "etc.", "vs.", "mr.", "dr.", "fig.", "no."})
+# Only documentation-shaped names are exempted from the code route. A generic
+# `.txt` (requirements, CMakeLists) or `src/config.md` stays a code lookup:
+# docs-only search would otherwise be unable to return it.
+_DOC_STEM = (
+    r"(?:readme|changelog|contributing|security|license|known_issues|"
+    r"agent_diary|agents)"
+)
+# A file name needs a documentation extension. A bare stem is a root doc only
+# when it is conventionally all-caps (`README`, `LICENSE`): `License` or
+# `Security` can be a real symbol, so they stay code lookups.
+_DOC_NAME_RE = re.compile(rf"^{_DOC_STEM}\.(?:md|markdown|rst|txt)$", re.I)
+_DOC_BARE_RE = re.compile(rf"^{_DOC_STEM}$", re.I)
+_ACRONYM_RE = re.compile(r"^[A-Z][A-Z0-9]*[A-Z][a-z]")
+
+
+def _is_doc_lookup(token: str) -> bool:
+    low = token.lower().lstrip("./").rstrip(".")
+    if low.startswith(("docs/", "doc/")):
+        return True
+    if _DOC_NAME_RE.match(low):
+        return True
+    # Bare `README`/`LICENSE`/`CHANGELOG`; a title-case `License` is a symbol.
+    return bool(_DOC_BARE_RE.match(low)) and token.lstrip("./").isupper()
+
+
+def _looks_like_identifier_lookup(query: str) -> bool:
+    """True when any query token is strongly shaped like a code identifier."""
+    for raw in (query or "").split():
+        # A Windows path pasted from Explorer is as much a lookup as a POSIX
+        # one; a backticked identifier is an explicit code reference.
+        token = raw.strip("\"'`()[],;!?").replace("\\", "/")
+        if not token:
+            continue
+        if token.lower() in _IDENT_ABBREV:
+            continue
+        # A documentation-shaped name is a docs lookup, even when it contains
+        # `_` or a path (`KNOWN_ISSUES.md`, `docs/en/CLIENTS.md`). Generic
+        # `.txt`/`.md` files stay code lookups (requirements.txt, src/config.md).
+        if _is_doc_lookup(token):
+            continue
+        # `License`/`Security` are symbol names, unlike bare `LICENSE`.
+        _bare = token.rstrip(".")
+        if _DOC_BARE_RE.match(_bare.lower()) and _bare[:1].isupper():
+            return True
+        if (
+            "_" in token
+            or "::" in token
+            or token.startswith("/")
+            or re.match(r"--?[A-Za-z]", token)
+        ):
+            return True
+        if "/" in token:
+            # `src/core/engine.py` is a path; `and/or` is prose decided by the
+            # corpus (see _weak_identifier_tokens).
+            if (
+                token.count("/") >= 2
+                or "." in token
+                or "_" in token
+                or re.search(r"\d", token)
+            ):
+                return True
+            base = token.rsplit("/", 1)[-1]
+            if re.search(r"[a-z][A-Z]", base) or _ACRONYM_RE.match(base):
+                return True
+            continue
+        if _IDENT_DOTTED_RE.match(token):
+            return True
+        # camelCase, PascalCase, and acronym/digit-initial names (XMLParser,
+        # S3Client) are code; all-caps prose (`API`, `HTTP`) is not.
+        if re.search(r"[a-z][A-Z]", token) or _ACRONYM_RE.match(token):
+            return True
+        if "-" in token and (
+            _IDENT_HYPHEN_CODE_RE.search(token) or any(c.isupper() for c in token)
+        ):
+            return True
+    return False
+
+
+def _weak_identifier_tokens(query: str) -> List[str]:
+    """Tokens with no code signal, to be checked against the corpus.
+
+    Covers ambiguous hyphenated words (`state-of-the-art`) and single-slash
+    prose (`and/or`). A literal occurrence in code keeps the code route.
+    """
+    out: List[str] = []
+    for raw in (query or "").split():
+        token = raw.strip("\"'`()[],;!?").replace("\\", "/")
+        if not token or token.lower() in _IDENT_ABBREV:
+            continue
+        if "-" in token and not re.match(r"--?[A-Za-z]", token):
+            if not (
+                _IDENT_HYPHEN_CODE_RE.search(token)
+                or any(c.isupper() for c in token)
+            ):
+                out.append(token.casefold())
+        elif "/" in token and not (
+            token.startswith("/")
+            or token.count("/") >= 2
+            or "." in token
+            or "_" in token
+            or re.search(r"\d", token)
+        ):
+            out.append(token.casefold())
+    return out
 
 
 def _is_doc_chunk(meta: Dict[str, Any]) -> bool:
-    """Doc-чанк (*.md и т.п.) — не бустуется точным именем (Вариант A)."""
-    return str(meta.get("file", "") or "").lower().endswith(_DOC_SUFFIXES)
+    """Doc-чанк — не бустуется точным именем (Вариант A).
+
+    Uses the shared row predicate so a `docs/api.yaml` chunk is a doc here too.
+    """
+    return is_doc_path(meta.get("file"))
 
 
 def _exact_name_match(r: Dict, query: str) -> bool:
@@ -1575,6 +1693,13 @@ class Searcher(BM25Mixin, FTS5Mixin, ISearcher, AgenticSearchMixin):
             re.I,
         ):
             return False
+        # C24 (audit 2026-12-03): an identifier-shaped lookup is not a docs
+        # question. `real2-stress-0` is tokenized to `real2 OR stress OR 0`,
+        # archive docs win the BM25 margin (14.03 vs 0.73 on the real index),
+        # and the docs-only route hides the code the caller asked for. The
+        # check is per token, so "real2-stress-0 usage" is covered too.
+        if _looks_like_identifier_lookup(query):
+            return False
         store = getattr(self, "_chunk_store", None)
         if store is None or not (query or "").strip():
             return False
@@ -1585,15 +1710,33 @@ class Searcher(BM25Mixin, FTS5Mixin, ISearcher, AgenticSearchMixin):
             return False
         docs_max = 0.0
         code_max = 0.0
-        code_prefixes = ("src/", "tools/", "scripts/", "tests/")
+        code_prefixes = (
+            "src/", "tools/", "scripts/", "tests/",
+            "adapters/", "extensions/", "deploy/", "examples/",
+        )
+        # Ambiguous hyphenated words ("background-color", "state-of-the-art")
+        # are decided by the corpus: a literal occurrence in code means the
+        # caller is naming code, not asking for prose.
+        weak_tokens = _weak_identifier_tokens(query)
         for r in raw:
             meta = r.get("metadata") or {}
             fp = str(meta.get("file") or "").replace("\\", "/")
             score = float(r.get("final_score") or 0.0)
-            if fp.startswith("docs/"):
+            is_doc_row = is_doc_path(fp)
+            if is_doc_row:
                 docs_max = max(docs_max, score)
-            elif fp.startswith(code_prefixes):
+            elif fp.lower().startswith(code_prefixes) or (
+                "/" not in fp and fp.lower().endswith(".py")
+            ):
                 code_max = max(code_max, score)
+            # The weak-token check is not limited to src/tools/scripts/tests:
+            # a literal in adapters/, examples/ or a root .py is code too.
+            # Root prose (README.md, AGENT_DIARY.md) is a doc, not code: an
+            # occurrence there must not force the code-only route.
+            if weak_tokens and not is_doc_row:
+                text = str(r.get("text") or "").casefold()
+                if any(token in text for token in weak_tokens):
+                    return False
         return (docs_max - code_max) > self._docs_margin
 
     def search_docs(self, query: str, limit: int = 5) -> List[Dict[str, Any]]:
@@ -1628,7 +1771,9 @@ class Searcher(BM25Mixin, FTS5Mixin, ISearcher, AgenticSearchMixin):
         for r in raw:
             meta = r.get("metadata") or {}
             fp = str(meta.get("file") or "").replace("\\", "/")
-            if not fp.startswith("docs/"):
+            # Same predicate as the router: a root README selected by
+            # `prefers_docs` must be returnable here, not filtered away.
+            if not is_doc_path(fp):
                 continue
             key = _key(fp)
             parts = fp.split("/")

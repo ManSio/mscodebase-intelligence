@@ -204,6 +204,22 @@ class ScanChangesTool(MCPTool):
     def __init__(self, services: ServiceCollection):
         super().__init__(services, tool_name="scan_changes")
 
+    @staticmethod
+    def _format_impact_files(diff_result: Dict[str, Any]) -> list[str]:
+        """Render affected files; both index implementations return path strings.
+
+        The previous code called `.get()` on each item, so once the diff
+        stopped being empty the renderer raised AttributeError and the list was
+        silently dropped by the surrounding try/except.
+        """
+        out: list[str] = []
+        for item in (diff_result.get("impact_files") or [])[:8]:
+            if isinstance(item, dict):
+                out.append(f"  • {item.get('file', '')} ({item.get('impact', '')})")
+            else:
+                out.append(f"  • {item}")
+        return out
+
     @error_boundary("scan_changes", timeout_ms=5000)
     async def execute(
         self, project_root: str, kwargs: Optional[Dict[str, Any]] = None
@@ -292,10 +308,9 @@ class ScanChangesTool(MCPTool):
                     diff_result = symbol_index.get_architectural_diff(changed_files)
                     if diff_result:
                         diff_lines.append(diff_result.get("impact_summary", ""))
-                        for f in diff_result.get("impact_files", [])[:8]:
-                            diff_lines.append(
-                                f"  • {f.get('file', '')} ({f.get('impact', '')})"
-                            )
+                        diff_lines.extend(
+                            ScanChangesTool._format_impact_files(diff_result)
+                        )
                 except Exception as diff_err:
                     logger.debug(f"[bg] diff error: {diff_err}")
 

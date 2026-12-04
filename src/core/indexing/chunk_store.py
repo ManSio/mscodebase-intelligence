@@ -61,6 +61,19 @@ def _fts_query(query: str) -> str:
     return " OR ".join(f'"{t}"' for t in terms)
 
 
+def _fts_phrase(term: str) -> str:
+    """Phrase form of ONE identifier for frequency counting.
+
+    `document_frequency("pkg.mod.fn")` must count chunks holding that name,
+    not every chunk that contains any of its segments; FTS5 splits the
+    separators into tokens, so a quoted adjacent phrase is the exact form.
+    """
+    parts = _TOKEN_RE.findall(term or "")
+    if not parts:
+        return ""
+    return '"' + " ".join(parts) + '"'
+
+
 class SQLiteChunkStore:
     """Persistent text chunk store backed by SQLite + FTS5."""
 
@@ -251,6 +264,29 @@ class SQLiteChunkStore:
         with self._lock:
             conn = self._ensure_conn()
             return int(conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0])
+
+    def document_frequency(self, term: str) -> int:
+        """Number of FTS chunks containing a single term (P2-1 rarity filter).
+
+        Counts through the FTS5 index, not by fetching rows, so a generic word
+        ("gate" in hundreds of chunks) is cheap to identify. A malformed or
+        empty term is 0; a broken index degrades to 0 instead of failing the
+        caller.
+        """
+        fts_q = _fts_phrase(term)
+        if not fts_q:
+            return 0
+        with self._lock:
+            conn = self._ensure_conn()
+            try:
+                row = conn.execute(
+                    "SELECT COUNT(*) FROM chunks_fts WHERE chunks_fts MATCH ?",
+                    (fts_q,),
+                ).fetchone()
+            except sqlite3.Error as exc:
+                logger.debug(f"FTS5 document_frequency failed ({exc})")
+                return 0
+        return int(row[0] or 0) if row else 0
 
     def file_hash(self, file_path: str) -> Optional[str]:
         """Stored content hash for a file (None if the file is absent)."""

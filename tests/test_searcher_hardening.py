@@ -75,6 +75,13 @@ def test_apply_bucket_weights_intent_hint():
         [_chunk("code.py", 1.0), _chunk("docs.md", 1.0)], intent_hint="docs"
     )
     assert docs[1]["final_score"] > docs[0]["final_score"]
+
+    # A non-markdown file under docs/ is a doc for the bucket too.
+    mixed = Searcher._apply_bucket_weights(
+        [_chunk("src/api.yaml", 1.0), _chunk("docs/api.yaml", 1.0)],
+        intent_hint="docs",
+    )
+    assert mixed[1]["final_score"] > mixed[0]["final_score"]
     get_config().performance.docs_bucket_weight = orig_docs_w
 
 

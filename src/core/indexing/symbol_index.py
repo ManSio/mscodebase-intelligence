@@ -4,10 +4,11 @@ Symbol Index — отслеживание определений и исполь
 
 import logging
 import os
+import posixpath
 import re
 import threading
 from pathlib import Path
-from typing import Dict, List, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 __all__ = [
     "SymbolRef",
@@ -18,6 +19,50 @@ logger = logging.getLogger(__name__)
 
 # Типы символов, которые мы отслеживаем
 SYMBOL_KINDS = {"function", "class", "method", "variable_exported"}
+
+# P2-2 (аудит 2026-12-03): архивные деревья — не call sites. `docs/research/**`
+# хранит старые .py-снимки, и их ссылки делали архив «вызывающим»: impact
+# показывал archived-копии в affected_files и завышал риск.
+_ARCHIVE_SEGMENT_RE = re.compile(
+    r"(?:^|/)(?:docs/(?:research|archive)|archive|experiments|scripts)/"
+)
+_ARCHIVE_REL_RE = re.compile(
+    r"^(?:docs/(?:research|archive)|archive|experiments|scripts)/"
+)
+
+
+def _is_archive_path(file_path: str, project_root: Optional[str] = None) -> bool:
+    """True для архивных/экспериментальных путей (POSIX или Windows).
+
+    With a project root only TOP-LEVEL segments count, so real code in
+    `src/archive/**` survives. Without the root the legacy segment-anywhere
+    rule is kept (tests and callers that never indexed a project).
+    """
+    raw = str(file_path or "").replace("\\", "/")
+    root = str(project_root or "").replace("\\", "/")
+    is_absolute = raw.startswith("/") or bool(re.match(r"^[A-Za-z]:/", raw))
+    drive = re.match(r"^([A-Za-z]:)/", raw)
+    rel = posixpath.normpath(raw) if raw else ""
+    if drive and not rel.lower().startswith(drive.group(1).lower() + "/"):
+        # Same fail-open as _is_one_off_script: `..` above the drive root
+        # cannot be classified, so keep the caller.
+        return False
+    # Slash-free keys: `/C:/p` and `C:/p`, `//server/share` and
+    # `/server/share` are the same form (mirrors _is_one_off_script).
+    rel_key = rel.lower().lstrip("/")
+    if root and is_absolute:
+        base_key = posixpath.normpath(root).lower().lstrip("/").rstrip("/")
+        if rel_key == base_key:
+            rel_key = ""
+        elif rel_key.startswith(base_key + "/"):
+            rel_key = rel_key[len(base_key) + 1:]
+        else:
+            # Outside the project: keep the caller (fail-open, mirrors the
+            # adapter's "not ours to classify").
+            return False
+    if root:
+        return bool(_ARCHIVE_REL_RE.match(rel_key))
+    return bool(_ARCHIVE_SEGMENT_RE.search("/" + rel_key))
 
 
 class SymbolRef:
@@ -70,6 +115,9 @@ class SymbolIndex:
 
         # Регулярка для поиска идентификаторов в тексте
         self._id_pattern = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
+        # Корень проекта нужен, чтобы относительный changed_files резолвился
+        # от проекта, а не от CWD сервера (P2-2 review).
+        self._project_root: Optional[Path] = None
 
         # ENV-access storage (ported from codebase-memory-mcp, MIT DeusData 2025).
         # Коллекция: file_path -> list of {env_key, line, enclosing_function}.
@@ -389,6 +437,8 @@ class SymbolIndex:
                         visited.add(sym)
                         refs = self._references.get(sym, [])
                         for r in refs:
+                            if _is_archive_path(r.file_path, self._project_root):
+                                continue
                             if not r.is_definition and r.symbol != symbol:
                                 result["callers_chain"].append(
                                     {
@@ -417,7 +467,15 @@ class SymbolIndex:
                         for callee_sym, callee_refs in self._references.items():
                             if callee_sym in visited_callees:
                                 continue
+                            defs = self._definitions.get(callee_sym) or []
+                            if defs and all(
+                                _is_archive_path(d.file_path, self._project_root)
+                                for d in defs
+                            ):
+                                continue
                             for ref in callee_refs:
+                                if _is_archive_path(ref.file_path, self._project_root):
+                                    continue
                                 if ref.symbol == sym and not ref.is_definition:
                                     result["callees_chain"].append(
                                         {
@@ -606,6 +664,8 @@ class SymbolIndex:
                     for r in refs:
                         if r.is_definition:
                             continue
+                        if _is_archive_path(r.file_path, self._project_root):
+                            continue
                         caller_sym = r.symbol
                         if caller_sym == symbol:
                             continue
@@ -646,8 +706,16 @@ class SymbolIndex:
                     for callee_sym, callee_refs in self._references.items():
                         if callee_sym == symbol:
                             continue
+                        defs = self._definitions.get(callee_sym) or []
+                        if defs and all(
+                            _is_archive_path(d.file_path, self._project_root)
+                            for d in defs
+                        ):
+                            continue
                         for ref in callee_refs:
                             if ref.symbol == sym and not ref.is_definition:
+                                if _is_archive_path(ref.file_path, self._project_root):
+                                    continue
                                 callee_entry = {
                                     "symbol": callee_sym,
                                     "file": ref.file_path,
@@ -770,7 +838,20 @@ class SymbolIndex:
             affected_callers = []
             all_impact_files = set()
 
-            for file_path in changed_files:
+            if isinstance(changed_files, (str, Path)):
+                changed_files = [changed_files]
+            accepted = [
+                p for p in (changed_files or []) if isinstance(p, (str, Path))
+            ]
+            for raw_path in accepted:
+                # add_definitions/add_references store resolved POSIX paths;
+                # callers (analysis_tools) pass table paths (relative or OS).
+                # Relative paths resolve against the project root, not the
+                # server CWD, or the whole diff silently comes back empty.
+                _p = Path(raw_path)
+                if not _p.is_absolute() and self._project_root is not None:
+                    _p = self._project_root / _p
+                file_path = _p.resolve().as_posix()
                 defs = self._file_to_defs.get(file_path, set())
                 for sym_name in defs:
                     sym_defs = self._definitions.get(sym_name, [])
@@ -787,7 +868,7 @@ class SymbolIndex:
                     # Кто ещё использует этот символ?
                     refs = self._references.get(sym_name, [])
                     for r in refs:
-                        if r.file_path != file_path:
+                        if r.file_path != file_path and not _is_archive_path(r.file_path, self._project_root):
                             affected_callers.append(
                                 {
                                     "symbol": sym_name,
@@ -812,7 +893,7 @@ class SymbolIndex:
                     )
 
             return {
-                "changed_files": changed_files,
+                "changed_files": accepted,
                 "added_symbols": added_symbols,
                 "affected_callers": affected_callers,
                 "impact_files": sorted(all_impact_files),
@@ -878,6 +959,7 @@ class SymbolIndex:
         from pathlib import Path
 
         project_root = Path(project_path).resolve()
+        self._project_root = project_root
 
         # Обходим все файлы в проекте
         for root, dirs, files in os.walk(str(project_root)):

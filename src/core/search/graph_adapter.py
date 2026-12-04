@@ -20,7 +20,7 @@ import re
 import threading
 from collections import defaultdict
 from pathlib import Path
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from src.core.graph import (
     EdgeType,
@@ -53,9 +53,15 @@ class SymbolIndexAdapter(PureGraphMixin):
     MODE_HYBRID = "hybrid"
     MODE_PURE = "pure"
 
-    def __init__(self, graph: PropertyGraph, mode: str = MODE_HYBRID):
+    def __init__(self, graph: PropertyGraph, mode: str = MODE_HYBRID,
+                 project_root: str | Path = ""):
         self._graph = graph
         self._mode = mode
+        # Resolve once: a relative root must not depend on the caller's CWD
+        # at diff time (red-team 2026-12-04).
+        self._project_root = (
+            str(Path(project_root).resolve()) if project_root else ""
+        )
         self._lock = threading.RLock()
 
         # In-memory структуры для HYBRID режима (совместимость)
@@ -444,6 +450,8 @@ class SymbolIndexAdapter(PureGraphMixin):
                     visited.add(sym)
                     refs = self._references.get(sym, [])
                     for r in refs:
+                        if self._is_one_off_script(r.file_path, self._project_root):
+                            continue
                         if not r.is_definition and r.symbol != symbol:
                             result["callers_chain"].append(
                                 {"symbol": r.symbol, "file": r.file_path, "line": r.line, "depth": d + 1}
@@ -465,8 +473,18 @@ class SymbolIndexAdapter(PureGraphMixin):
                     for callee_sym, callee_refs in self._references.items():
                         if callee_sym in visited_callees:
                             continue
+                        defs = self._definitions.get(callee_sym) or []
+                        if defs and all(
+                            self._is_one_off_script(d.file_path, self._project_root)
+                            for d in defs
+                        ):
+                            continue
                         for ref in callee_refs:
                             if ref.symbol == sym and not ref.is_definition:
+                                if self._is_one_off_script(
+                                    ref.file_path, self._project_root
+                                ):
+                                    continue
                                 result["callees_chain"].append(
                                     {"symbol": callee_sym, "file": ref.file_path,
                                      "line": ref.line, "depth": d + 1}
@@ -550,9 +568,13 @@ class SymbolIndexAdapter(PureGraphMixin):
             # Normalize file_path: graph stores absolute POSIX paths
             normalized_path = Path(file_path).as_posix()
             if not Path(file_path).is_absolute():
-                # Convert relative to absolute
-                from src.core.project_resolution import resolve_project_root
-                project_root = resolve_project_root()
+                # Convert relative to absolute, against this adapter's
+                # project root when it has one.
+                if self._project_root:
+                    project_root = Path(self._project_root)
+                else:
+                    from src.core.project_resolution import resolve_project_root
+                    project_root = resolve_project_root()
                 normalized_path = (project_root / file_path).as_posix()
 
             candidates = self._graph.find_nodes(
@@ -693,7 +715,7 @@ class SymbolIndexAdapter(PureGraphMixin):
                     # Одноразовые скрипты (experiments//scripts/) — не прод-callers.
                     # Их больше не выкидываем молча: считаем и сообщаем, иначе
                     # «3 callers» скрывал четвёртый (аудит engraphis 2026-11-18).
-                    if self._is_one_off_script(neighbor.file_path):
+                    if self._is_one_off_script(neighbor.file_path, self._project_root):
                         if level == 0:
                             hidden_scripts.add(neighbor.qualified_name)
                         continue
@@ -724,6 +746,11 @@ class SymbolIndexAdapter(PureGraphMixin):
                     qname, edge_type=EdgeType.CALLS, direction="outgoing"
                 ):
                     if neighbor.qualified_name in visited_callees:
+                        continue
+                    # P2-2: archive/one-off code is not a callee either; without
+                    # this an outgoing edge `live -> docs/research/x.py` put the
+                    # archive back into affected_files.
+                    if self._is_one_off_script(neighbor.file_path, self._project_root):
                         continue
                     visited_callees.add(neighbor.qualified_name)
                     result["callees"].append({
@@ -783,6 +810,8 @@ class SymbolIndexAdapter(PureGraphMixin):
                 for r in refs:
                     if r.is_definition:
                         continue
+                    if self._is_one_off_script(r.file_path, self._project_root):
+                        continue
                     caller_sym = r.symbol
                     if caller_sym == symbol:
                         continue
@@ -809,8 +838,16 @@ class SymbolIndexAdapter(PureGraphMixin):
                 for callee_sym, callee_refs in self._references.items():
                     if callee_sym == symbol:
                         continue
+                    defs = self._definitions.get(callee_sym) or []
+                    if defs and all(
+                        self._is_one_off_script(d.file_path, self._project_root)
+                        for d in defs
+                    ):
+                        continue
                     for ref in callee_refs:
                         if ref.symbol == sym and not ref.is_definition:
+                            if self._is_one_off_script(ref.file_path, self._project_root):
+                                continue
                             callee_entry = {"symbol": callee_sym, "file": ref.file_path,
                                             "line": ref.line, "kind": ref.kind, "depth": level + 1}
                             if not any(c.get("symbol") == callee_sym for c in result["callees"]):
@@ -909,30 +946,106 @@ class SymbolIndexAdapter(PureGraphMixin):
             "call_graph": call_graph,
         }
 
+    def _normalize_file_path(self, raw_path: Any) -> str:
+        """Absolute POSIX form; relative input is resolved against the project root.
+
+        The index stores absolute paths, while callers pass table paths
+        (relative). Resolving against CWD was wrong whenever the server CWD
+        differed from the project, which made the whole diff silently empty.
+        An adapter built without `project_root` keeps the CWD fallback; every
+        DI-created adapter passes the root.
+        """
+        path = Path(raw_path)
+        if not path.is_absolute() and self._project_root:
+            path = Path(self._project_root) / path
+        return path.resolve().as_posix()
+
     def get_architectural_diff(self, changed_files: List[str]) -> Dict:
-        """Анализирует влияние изменений в файлах на архитектуру."""
+        """Анализирует влияние изменений в файлах на архитектуру.
+
+        Reads the PropertyGraph, not the in-memory HYBRID dictionaries: the
+        live adapter runs in PURE mode, where `_file_to_defs`/`_references`
+        stay empty and the previous version returned an empty diff for every
+        caller (P2-2 review). Graph reads work in both modes because
+        `add_definitions` always writes the graph.
+        """
+        symbol_labels = {
+            NodeLabel.CLASS, NodeLabel.FUNCTION, NodeLabel.METHOD,
+            NodeLabel.INTERFACE, NodeLabel.ENUM, NodeLabel.TYPE,
+            NodeLabel.VARIABLE,
+        }
+        if isinstance(changed_files, (str, Path)):
+            changed_files = [changed_files]
+        accepted = [
+            p for p in (changed_files or []) if isinstance(p, (str, Path))
+        ]
+        ignored = len(changed_files or []) - len(accepted)
+        if ignored:
+            logger.debug(f"diff: ignoring {ignored} non-path entr(ies)")
         with self._lock:
             added_symbols = []
             affected_callers = []
             all_impact_files = set()
+            seen_symbols = set()
+            seen_callers = set()
 
-            for file_path in changed_files:
-                file_path = Path(file_path).resolve().as_posix()
-                defs = self._file_to_defs.get(file_path, set())
-                for sym_name in defs:
-                    sym_defs = self._definitions.get(sym_name, [])
-                    for sd in sym_defs:
-                        if sd.file_path == file_path:
-                            added_symbols.append({"symbol": sym_name, "kind": sd.kind, "line": sd.line})
-                    refs = self._references.get(sym_name, [])
-                    for r in refs:
-                        if r.file_path != file_path:
-                            affected_callers.append({"symbol": sym_name, "called_from": r.file_path, "line": r.line})
-                            all_impact_files.add(r.file_path)
+            for raw_path in accepted:
+                file_path = self._normalize_file_path(raw_path)
+                matched_path = file_path
+                nodes = self._graph.find_nodes(file_path=file_path, limit=10000)
+                if not nodes:
+                    # Graph may hold the caller's exact form (e.g. relative).
+                    alt = str(raw_path or "").replace("\\", "/")
+                    if alt and alt != file_path:
+                        nodes = self._graph.find_nodes(file_path=alt, limit=10000)
+                        if nodes:
+                            matched_path = alt
+                for node in nodes:
+                    if node.label not in symbol_labels:
+                        continue
+                    props = node.properties or {}
+                    if props.get("placeholder"):
+                        continue
+                    # The file is part of the identity: two `__init__` methods
+                    # at line 1 in different changed files are different rows.
+                    key = (matched_path, node.name, props.get("line", 0),
+                           props.get("kind", node.label.lower()))
+                    if key not in seen_symbols:
+                        seen_symbols.add(key)
+                        added_symbols.append(
+                            {"symbol": node.name, "file": matched_path,
+                             "kind": key[3], "line": key[2]}
+                        )
+                    for neighbor, edge, _depth in self._graph.get_neighbors(
+                        node.qualified_name, edge_type=EdgeType.CALLS,
+                        direction="incoming",
+                    ):
+                        if self._is_one_off_script(neighbor.file_path, self._project_root):
+                            continue
+                        if neighbor.file_path == matched_path:
+                            continue
+                        caller_key = (
+                            node.qualified_name, neighbor.file_path,
+                            edge.properties.get("line", 0),
+                        )
+                        if caller_key in seen_callers:
+                            continue
+                        seen_callers.add(caller_key)
+                        affected_callers.append(
+                            {"symbol": node.name, "target_file": matched_path,
+                             "called_from": neighbor.file_path,
+                             "line": caller_key[2]}
+                        )
+                        if neighbor.file_path:
+                            all_impact_files.add(neighbor.file_path)
 
             summary_parts = []
             for sym in added_symbols[:10]:
-                callers = [c for c in affected_callers if c["symbol"] == sym["symbol"]]
+                callers = [
+                    c for c in affected_callers
+                    if c["symbol"] == sym["symbol"]
+                    and c.get("target_file") == sym.get("file")
+                ]
                 if callers:
                     files = list(set(c["called_from"] for c in callers))[:3]
                     summary_parts.append(f"{sym['kind'].upper()} {sym['symbol']} -> используется в {', '.join(files)}")
@@ -940,7 +1053,7 @@ class SymbolIndexAdapter(PureGraphMixin):
                     summary_parts.append(f"{sym['kind'].upper()} {sym['symbol']} (нет внешних зависимостей)")
 
             return {
-                "changed_files": changed_files,
+                "changed_files": accepted,
                 "added_symbols": added_symbols,
                 "affected_callers": affected_callers,
                 "impact_files": sorted(all_impact_files),
@@ -975,7 +1088,7 @@ class SymbolIndexAdapter(PureGraphMixin):
                 for neighbor, edge, _depth in self._graph.get_neighbors(
                     qname, edge_type=EdgeType.CALLS, direction="incoming"
                 ):
-                    if self._is_one_off_script(neighbor.file_path):
+                    if self._is_one_off_script(neighbor.file_path, self._project_root):
                         continue
                     result.append(SymbolRef(
                         symbol=neighbor.name, file_path=neighbor.file_path,
