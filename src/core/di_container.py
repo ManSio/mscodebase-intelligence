@@ -291,7 +291,11 @@ def create_service_collection(
         # Per-project PropertyGraph + SymbolIndexAdapter (вне проекта, Задача 4/5)
         p_graph_db = get_graph_db_path(p)
         p_property_graph = PropertyGraph(p_graph_db)
-        p_symbol_index = SymbolIndexAdapter(p_property_graph, mode=SymbolIndexAdapter.MODE_PURE)
+        p_symbol_index = SymbolIndexAdapter(
+            p_property_graph,
+            mode=SymbolIndexAdapter.MODE_PURE,
+            project_root=p,
+        )
         p_indexer = Indexer(
             db_path=p_db_path,
             embedder=_embedder,

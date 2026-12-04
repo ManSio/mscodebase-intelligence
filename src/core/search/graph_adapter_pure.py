@@ -10,6 +10,8 @@ Pure mode methods for SymbolIndexAdapter.
 
 from __future__ import annotations
 
+import posixpath
+import re
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -19,6 +21,15 @@ from src.core.graph import (
     NodeLabel,
 )
 from src.core.indexing.symbol_index import SymbolRef
+
+# Top-level one-off/archive trees. With a project root these anchor at "/";
+# without one the legacy segment-anywhere rule is kept.
+_ONE_OFF_REL_RE = re.compile(
+    r"^/(?:docs/(?:research|archive)|archive|experiments|scripts)/"
+)
+_ONE_OFF_ANY_RE = re.compile(
+    r"/(?:docs/(?:research|archive)|archive|experiments|scripts)/"
+)
 
 
 class PureGraphMixin:
@@ -363,7 +374,9 @@ class PureGraphMixin:
                 ):
                     if neighbor.qualified_name == node.qualified_name:
                         continue
-                    if self._is_one_off_script(neighbor.file_path):
+                    if self._is_one_off_script(
+                        neighbor.file_path, self._project_root
+                    ):
                         continue
                     result["callers_chain"].append({
                         "symbol": neighbor.name, "file": neighbor.file_path,
@@ -377,6 +390,8 @@ class PureGraphMixin:
                     direction="outgoing", max_depth=max_depth,
                 ):
                     if neighbor.qualified_name == node.qualified_name:
+                        continue
+                    if self._is_one_off_script(neighbor.file_path, self._project_root):
                         continue
                     result["callees_chain"].append({
                         "symbol": neighbor.name, "file": neighbor.file_path,
@@ -465,14 +480,47 @@ class PureGraphMixin:
         return starts
 
     @staticmethod
-    def _is_one_off_script(file_path: str) -> bool:
-        """True если путь — одноразовый скрипт (experiments/, scripts/).
+    def _is_one_off_script(file_path: str, project_root: str = "") -> bool:
+        """True если путь — одноразовый/архивный код, а не прод-потребитель.
 
-        Такие файлы — бенчмарки/эксперименты (§0.6), их callers не являются
-        прод-потребителями и не должны попадать в get_symbol_info/impact.
+        Такие файлы — бенчмарки/эксперименты (§0.6) и архивные снимки кода
+        (`docs/research/**`, `docs/archive/**`, `archive/**`). Их callers не
+        должны попадать в get_symbol_info/impact: аудит 2026-12-03 показал
+        `docs/research/lsp-archive/lsp_main.py` в affected_files.
+
+        With `project_root` only TOP-LEVEL segments count, so real code in
+        `src/archive/**` or `tools/scripts/**` is not silently dropped. The
+        root is passed by the adapter; legacy callers without it keep the
+        segment-anywhere rule.
         """
-        fp = (file_path or "").replace("\\", "/")
-        return "/experiments/" in fp or "/scripts/" in fp
+        raw = (file_path or "").replace("\\", "/")
+        root = str(project_root or "").replace("\\", "/")
+        is_absolute = raw.startswith("/") or bool(re.match(r"^[A-Za-z]:/", raw))
+        # normpath collapses `..`, `.`, duplicate separators and keeps a UNC
+        # double slash; without it `src/../docs/research` and `//server/...`
+        # escaped the root comparison (red-team 2026-12-04).
+        drive = re.match(r"^([A-Za-z]:)/", raw)
+        fp = posixpath.normpath(raw) if raw else ""
+        if drive and not fp.lower().startswith(drive.group(1).lower() + "/"):
+            # POSIX normpath pops `C:` when `..` walks above the drive root.
+            # Windows resolve() clamps there; we cannot classify safely, so
+            # keep the file (fail-open) instead of dropping a real caller.
+            return False
+        # Compare on slash-free keys so `/C:/` and `C:/`, and `//server/...`
+        # and `/server/...`, are the same form (drive-root projects).
+        fp_key = fp.lower().lstrip("/")
+        if root and is_absolute:
+            base_key = posixpath.normpath(root).lower().lstrip("/").rstrip("/")
+            if fp_key == base_key:
+                rel = ""
+            elif fp_key.startswith(base_key + "/"):
+                rel = fp_key[len(base_key) + 1:]
+            else:
+                return False  # outside the project: not ours to classify
+            fp_key = rel
+        if root or not is_absolute:
+            return bool(_ONE_OFF_REL_RE.match("/" + fp_key))
+        return bool(_ONE_OFF_ANY_RE.search("/" + fp_key))
 
     def get_call_chain(self, symbol: str, direction: str = "both", max_depth: int = 3) -> Dict:
         """Цепочка вызовов: кто вызывает (up) / кого вызывает (down).

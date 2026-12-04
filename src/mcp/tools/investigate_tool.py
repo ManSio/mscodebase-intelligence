@@ -19,6 +19,7 @@ import asyncio
 import json
 import logging
 import os
+import posixpath
 import re
 import threading
 from functools import lru_cache
@@ -28,6 +29,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 from src.core.di_container import ServiceCollection
 from src.core.error_handler import error_boundary
 from src.core.indexing.chunk_augment import strip_file_prefix
+from src.core.search.doc_paths import is_doc_path
 from src.core.search.evidence import EvidenceReport, assess
 from src.mcp.tools.base import MCPTool
 
@@ -163,6 +165,67 @@ def _identifiers(query: str) -> List[str]:
     return found[:_MAX_IDS]
 
 
+# P2-1 (аудит 2026-12-03): "gate" встречается в 760 чанках, "precommit" — в
+# единицах. Оба слова шли в symbol/grep каналы на равных, и топ занимал
+# случайный чанк, где "gate" — часть другого имени. Порог — доля корпуса:
+# не больше 2%, но в пределах 20..120 (тот же порядок, что O1 anchor max_df).
+_GENERIC_IDENT_CAP_MIN = 20
+_GENERIC_IDENT_CAP_MAX = 120
+
+
+def _df_cap(store: Any) -> int:
+    try:
+        total = int(store.count())
+    except Exception:  # noqa: BLE001 — нет счётчика, работаем по минимуму
+        total = 0
+    return max(_GENERIC_IDENT_CAP_MIN, min(_GENERIC_IDENT_CAP_MAX, total // 50))
+
+
+def _identifier_df(store: Any, ident: str, cap: int) -> int:
+    """Chunk frequency; clipped at cap+1 when the store has no exact counter."""
+    df = getattr(store, "document_frequency", None)
+    if callable(df):
+        try:
+            return int(df(ident) or 0)
+        except Exception:  # noqa: BLE001 — сбой частоты не должен менять ответ
+            return 0
+    try:
+        rows = store.search(ident, limit=cap + 1) or []
+    except Exception:  # noqa: BLE001 — сбой частоты не должен менять ответ
+        return 0
+    return len(rows)
+
+
+def _drop_generic_identifiers(
+    identifiers: List[str], searcher: Any, keep_single: bool = True
+) -> List[str]:
+    """Убрать общеязыковые слова, когда есть более редкий идентификатор.
+
+    Вопрос из одного слова сохраняется: "where is the gate" не имеет лучшего
+    кандидата, и вызывающий всё равно ждёт ответ. `keep_single=False` — когда
+    хост уже дал субъект hints'ом: одиночный общий auto-токен не должен
+    подмешиваться к нему. Host-provided hints сюда не попадают — их отбор
+    делает хост, а не сервер.
+    """
+    if not identifiers:
+        return identifiers
+    store = getattr(searcher, "_chunk_store", None)
+    if store is None or not callable(getattr(store, "search", None)):
+        return identifiers
+    cap = _df_cap(store)
+    counts = {i: _identifier_df(store, i, cap) for i in identifiers}
+    if len(identifiers) == 1:
+        only = identifiers[0]
+        if keep_single or counts[only] <= cap:
+            return identifiers
+        return []
+    rare = [i for i in identifiers if counts[i] <= cap]
+    if rare:
+        return rare
+    # Все слова частые: оставляем самое редкое, иначе ответ опустеет.
+    return [min(identifiers, key=lambda i: counts[i])]
+
+
 def _relpath(path: Any, root: Any) -> str:
     """Project-relative path for every channel (or "" when there is none).
 
@@ -174,10 +237,10 @@ def _relpath(path: Any, root: Any) -> str:
     """
     if not path:
         return ""
-    text = str(path).replace("\\", "/")
+    text = posixpath.normpath(str(path).replace("\\", "/"))
     if not root:
         return text
-    base = str(root).replace("\\", "/").rstrip("/")
+    base = posixpath.normpath(str(root).replace("\\", "/")).rstrip("/")
     if text.lower().startswith(base.lower() + "/"):
         return text[len(base) + 1:]
     return text
@@ -413,7 +476,8 @@ def _asks_for_callers(query: str) -> bool:
 _TEST_PATH_RE = re.compile(
     r"(^|/)(tests?|__tests__|specs?)/"
     r"|(^|/)test_[^/]+$"
-    r"|(^|/)conftest\.py$"
+    r"|(^|/)conftest\.py$",
+    re.I,
 )
 # A `test_*.py` name alone is not proof: `src/core/test_impact.py` *predicts*
 # test impact and was penalised as a test file (E66 red team, A2). Under the
@@ -425,10 +489,10 @@ _TEST_FRAMEWORK_RE = re.compile(
     re.M,
 )
 _TEST_BUCKET_MODES = ("path", "content")
-_DOC_PATH_RE = re.compile(r"(^|/)docs?/")
-_HISTORY_PATH_RE = re.compile(r"(^|/)docs?/(archive|research|blog)/")
-_SCRIPT_PATH_RE = re.compile(r"(^|/)(scripts|examples|benches|fuzz)/")
-_PROSE_FILE_RE = re.compile(r"\.(md|rst|txt)$", re.I)
+_HISTORY_PATH_RE = re.compile(r"(^|/)docs?/(archive|research|blog)/", re.I)
+_SCRIPT_PATH_RE = re.compile(
+    r"^(scripts|examples|benches|fuzz)/", re.I
+)
 
 
 def _asks_for_tests(query: str) -> bool:
@@ -464,7 +528,7 @@ def _content_says_test(path: str) -> bool:
 def _test_penalty_applies(file: str, root: Any) -> bool:
     if _test_bucket_mode() != "content":
         return True
-    if file.replace("\\", "/").startswith(("tests/", "test/")):
+    if file.replace("\\", "/").lower().startswith(("tests/", "test/")):
         return True  # a tests/ path is a test; no I/O needed
     base = Path(root) if root else None
     absolute = str((base / file).resolve()) if base else file
@@ -543,20 +607,23 @@ def _bucket_penalty(file: str, query: str, root: Any = None) -> float:
     that did not happen on the panel, and a cap is left for a future change.
     A question ABOUT tests/docs keeps them at full weight.
     """
+    # Compare project-relative paths so a top-level `scripts/` rule does not
+    # demote real code in `tools/scripts/` (red-team 2026-12-04).
+    fp = _relpath(file, root)
     value = 0.0
     if not _asks_for_docs(query):
-        if _HISTORY_PATH_RE.search(file):
+        if _HISTORY_PATH_RE.search(fp):
             value -= 2.0
-        elif _DOC_PATH_RE.search(file) or _PROSE_FILE_RE.search(file):
+        elif is_doc_path(fp):
             # Root markdown (AGENT_DIARY, EXPERIMENTS_LOG) is as far from an
             # implementation as docs/: an exact-name hit there used to lead
             # ("on-demand rerank resolved" → EXPERIMENTS_LOG, audit follow-up).
             value -= 1.5
-    if _TEST_PATH_RE.search(file) and not _asks_for_tests(query):
-        if _test_penalty_applies(file, root):
+    if _TEST_PATH_RE.search(fp) and not _asks_for_tests(query):
+        if _test_penalty_applies(fp, root):
             value -= 2.0
     if (
-        _SCRIPT_PATH_RE.search(file)
+        _SCRIPT_PATH_RE.search(fp)
         and not _asks_for_tests(query)
         and "script" not in (query or "").lower()
     ):
@@ -839,10 +906,7 @@ class InvestigateTool(MCPTool):
         asks_raises = "raise" in query.lower()
         root = Path(self.resolve_indexer(explicit_project_root=_pr).project_path).resolve()
 
-        # Hints first: the host knows the language, the server does not.
-        identifiers = list(
-            dict.fromkeys(clean_hints + _identifiers(query))
-        )[:_MAX_IDS]
+        auto_identifiers = _identifiers(query)
         # Deterministic rewrite gate before any channel runs: a Russian
         # question without a code-shaped name cannot be answered exactly, and
         # neighbours must not be presented as matches (XERJ N03). A hint means
@@ -852,6 +916,16 @@ class InvestigateTool(MCPTool):
             if rewrite:
                 return rewrite
         searcher = self.resolve_searcher(explicit_project_root=_pr)
+        # Hints first: the host knows the language, the server does not.
+        # Auto-extracted prose words are filtered by corpus frequency (P2-1),
+        # including when the host supplied hints: `gate` (760 chunks) must not
+        # ride along with a `precommit_gate` hint.
+        filtered_auto = _drop_generic_identifiers(
+            auto_identifiers, searcher, keep_single=not clean_hints
+        )
+        identifiers = list(
+            dict.fromkeys(clean_hints + filtered_auto)
+        )[:_MAX_IDS]
         symbol_index = self.resolve_symbol_index(explicit_project_root=_pr)
 
         degraded: List[str] = []
@@ -1033,6 +1107,16 @@ class InvestigateTool(MCPTool):
 
             for variant, rows in await asyncio.to_thread(_lookup):
                 for found_row in name_rows(rows, variant):
+                    # C5: a doc that merely cites PRECOMMIT_GATE is context, not
+                    # the implementation. For a code question the name channel
+                    # keeps code rows; docs still reach the answer via `search`
+                    # with the bucket penalty.
+                    _found_file = str(found_row["file"]).replace("\\", "/")
+                    if (
+                        not _asks_for_docs(query)
+                        and is_doc_path(_found_file)
+                    ):
+                        continue
                     label = ("definition" if found_row["is_definition"]
                              else "name in body")
                     items.append(

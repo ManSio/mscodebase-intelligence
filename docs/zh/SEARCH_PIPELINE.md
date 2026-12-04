@@ -63,6 +63,10 @@ docs_max − code_max > MSCODEBASE_DOCS_MARGIN (default 4.0)  → docs channel
 ```
 
 - 该步骤没有 LLM；它只是一次查询加一次减法。
+- 标识符形状的查询（`real2-stress-0`、`engine.Searcher`、`config.yaml`、路径）
+  会在应用 margin 之前否决 docs 路由；纯文档文件名（`readme.md`、
+  `KNOWN_ISSUES.md`）仍然进入 docs。原因是连字符名称会被拆成常见词，归档文档
+  否则会赢得 margin 并隐藏代码。
 - 显式指定 `intent="docs"` 或 `intent="code"` 会覆盖自动选择。
 - `search_docs` 会对翻译去重（ru/en/zh）并优先查询语言，因此 `docs/ru/X.md` 与
   `docs/en/X.md` 计为同一文档。
@@ -79,7 +83,7 @@ docs_max − code_max > MSCODEBASE_DOCS_MARGIN (default 4.0)  → docs channel
 |---|---|---:|
 | `search` | SQLite FTS5/BM25 混合检索、文档路由 | 0.6 |
 | `symbols` | 对每个标识符调用 `symbol_index.search_symbols` | 1.0 |
-| `grep` | 对最具代码特征的两个标识符做正则匹配，AST 作用域，15 s | 0.3 |
+| `grep` | 对所有提取的标识符做正则，AST 作用域，15 s | 0.3 |
 
 **第 2 轮（并行，仅当第 1 轮产出了文件/标识符）：**
 

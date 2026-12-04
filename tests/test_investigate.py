@@ -115,6 +115,182 @@ def test_memory_hits_ignore_short_tokens():
     assert _memory_hits([{"title": "x"}], "how do we do it") == []
 
 
+def test_execute_drops_generic_identifier_from_auto_extraction(tmp_path):
+    """C5 wiring: the frequency filter must run inside execute, not just exist."""
+    (tmp_path / "a.py").write_text("precommit = 1\n", encoding="utf-8")
+    tool = _fake_tool(tmp_path)
+
+    class _Store:
+        def count(self):
+            return 10000
+
+        def document_frequency(self, term):
+            return {"precommit": 2, "gate": 760}.get(term, 0)
+
+        def search(self, query, limit=20):
+            return []
+
+    class _Searcher:
+        _chunk_store = _Store()
+
+        async def hybrid_search_async(self, query, limit=5, rerank=None):
+            return []
+
+    tool.resolve_searcher = lambda **kw: _Searcher()  # type: ignore[assignment]
+
+    out = asyncio.run(
+        tool.execute("where is the precommit gate", project_root=str(tmp_path))
+    )
+
+    assert "identifiers: precommit\n" in out, out[:400]
+
+
+def test_bucket_penalty_is_case_insensitive():
+    from src.mcp.tools.investigate_tool import _bucket_penalty
+
+    assert _bucket_penalty("Docs/Research/x.md", "where is X") == -2.0
+    assert _bucket_penalty("Docs/Archive/x.md", "where is X") == -2.0
+    # A non-markdown file under docs/ is still a doc row (-1.5), not code.
+    assert _bucket_penalty("Docs/api.yaml", "where is X") == -1.5
+    assert _bucket_penalty("README.markdown", "where is X") == -1.5
+
+
+def test_script_demotion_is_top_level_only():
+    from src.mcp.tools.investigate_tool import _bucket_penalty
+
+    assert _bucket_penalty("tools/scripts/x.py", "where is X") == 0.0
+    assert _bucket_penalty("src/scripts/x.py", "where is X") == 0.0
+    assert _bucket_penalty("scripts/x.py", "where is X") < 0
+    assert _bucket_penalty("./scripts/x.py", "where is X") < 0
+    assert _bucket_penalty("src/../scripts/x.py", "where is X") < 0
+    # Absolute input is compared through the project-relative form.
+    root = r"C:\proj"
+    assert _bucket_penalty(r"C:\proj\scripts\x.py", "where is X", root) < 0
+    assert _bucket_penalty(r"C:\proj\tools\scripts\x.py", "where is X", root) == 0.0
+
+
+def test_case_variant_test_path_is_demoted(tmp_path):
+    from src.mcp.tools.investigate_tool import _bucket_penalty
+
+    assert _bucket_penalty("Tests/fixtures/sample.py", "where is X") < 0
+    # Absolute rows take the same branch after `_relpath`: the file has no
+    # test definitions, so only the case-insensitive path rule can demote it.
+    sample = tmp_path / "Tests" / "fixtures" / "sample_module.py"
+    sample.parent.mkdir(parents=True)
+    sample.write_text("VALUE = 1\n", encoding="utf-8")
+    assert _bucket_penalty(
+        str(sample), "where is X", str(tmp_path)
+    ) == -2.0
+
+
+def test_hints_do_not_bypass_the_generic_identifier_filter(tmp_path):
+    """C5: a hint lifts the rewrite gate, not the frequency filter."""
+    (tmp_path / "a.py").write_text("precommit = 1\n", encoding="utf-8")
+    tool = _fake_tool(tmp_path)
+
+    class _Store:
+        def count(self):
+            return 10000
+
+        def document_frequency(self, term):
+            return {"precommit": 2, "gate": 760}.get(term, 0)
+
+        def search(self, query, limit=20):
+            return []
+
+    class _Searcher:
+        _chunk_store = _Store()
+
+        async def hybrid_search_async(self, query, limit=5, rerank=None):
+            return []
+
+    tool.resolve_searcher = lambda **kw: _Searcher()  # type: ignore[assignment]
+
+    out = asyncio.run(
+        tool.execute(
+            "where is the precommit gate",
+            project_root=str(tmp_path),
+            hints=["precommit_gate"],
+        )
+    )
+
+    assert "identifiers: precommit_gate, precommit\n" in out, out[:400]
+    assert "identifiers: precommit_gate, precommit, gate" not in out
+
+    # A single generic auto word must not ride along with a host hint.
+    out = asyncio.run(
+        tool.execute(
+            "where is the gate",
+            project_root=str(tmp_path),
+            hints=["precommit_gate"],
+        )
+    )
+    assert "identifiers: precommit_gate\n" in out, out[:400]
+
+
+def _name_searcher(file_path: str, text: str):
+    class _Store:
+        def count(self):
+            return 100
+
+        def document_frequency(self, term):
+            return 0
+
+        def search(self, query, limit=20):
+            return [{
+                "text": text,
+                "metadata": {
+                    "file": file_path, "symbol_name": "", "start_line": 1,
+                    "symbol_kind": "",
+                },
+            }]
+
+    class _Searcher:
+        _chunk_store = _Store()
+
+        async def hybrid_search_async(self, query, limit=5, rerank=None):
+            return []
+
+    return _Searcher()
+
+
+def test_name_channel_does_not_promote_docs_for_a_code_question(tmp_path):
+    """C5: docs citing `PRECOMMIT_GATE` are context, not the implementation."""
+    tool = _fake_tool(tmp_path)
+    tool.resolve_searcher = lambda **kw: _name_searcher(
+        "docs/en/GUIDE.md", "DEFAULT_LINE_LENGTH = 88"
+    )  # type: ignore[assignment]
+
+    out = asyncio.run(
+        tool.execute("where is the default line length", project_root=str(tmp_path))
+    )
+
+    assert "docs/en/GUIDE.md" not in out, out[:400]
+
+    # Root prose is the same class as docs/ for a code question.
+    tool = _fake_tool(tmp_path)
+    tool.resolve_searcher = lambda **kw: _name_searcher(
+        "README.md", "DEFAULT_LINE_LENGTH = 88"
+    )  # type: ignore[assignment]
+
+    out = asyncio.run(
+        tool.execute("where is the default line length", project_root=str(tmp_path))
+    )
+
+    assert "README.md" not in out, out[:400]
+
+    tool = _fake_tool(tmp_path)
+    tool.resolve_searcher = lambda **kw: _name_searcher(
+        "src/const.py", "DEFAULT_LINE_LENGTH = 88"
+    )  # type: ignore[assignment]
+
+    out = asyncio.run(
+        tool.execute("where is the default line length", project_root=str(tmp_path))
+    )
+
+    assert "src/const.py" in out, out[:400]
+
+
 def _fake_tool(tmp_path: Path) -> InvestigateTool:
     tool = InvestigateTool(ServiceCollection())
 

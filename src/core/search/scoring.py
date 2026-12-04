@@ -14,6 +14,7 @@ from typing import List, Optional
 import numpy as np
 
 from src.config.settings import CODE_EXTENSIONS, DOCS_EXTENSIONS, get_config
+from src.core.search.doc_paths import is_doc_path
 
 __all__ = [
     "reciprocal_rank_fusion",
@@ -258,7 +259,11 @@ def apply_bucket_weights(
         _, ext = os.path.splitext(clean_path)
         ext = ext.lower()
 
-        if ext in CODE_EXTENSIONS:
+        # The shared row predicate wins over the extension: `docs/api.yaml`
+        # is a doc even though `.yaml` is otherwise a code extension.
+        if is_doc_path(clean_path):
+            chunk["final_score"] = chunk.get("final_score", 0.0) * docs_w
+        elif ext in CODE_EXTENSIONS:
             chunk["final_score"] = chunk.get("final_score", 0.0) * code_w
         elif ext in DOCS_EXTENSIONS:
             chunk["final_score"] = chunk.get("final_score", 0.0) * docs_w

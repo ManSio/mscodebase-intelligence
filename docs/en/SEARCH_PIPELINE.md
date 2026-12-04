@@ -64,6 +64,11 @@ docs_max − code_max > MSCODEBASE_DOCS_MARGIN (default 4.0)  → docs channel
 ```
 
 - No LLM in this step; it is one query and a subtraction.
+- Identifier-shaped lookups (`real2-stress-0`, `engine.Searcher`, `config.yaml`,
+  a path) veto the docs route before the margin is applied; bare documentation
+  filenames (`readme.md`, `KNOWN_ISSUES.md`) still route to docs. The veto
+  exists because a hyphenated name tokenizes into common words and archive
+  docs can otherwise win the margin and hide the code.
 - Explicit `intent="docs"` or `intent="code"` overrides the automatic choice.
 - `search_docs` deduplicates translations (ru/en/zh) and prefers the language
   of the query, so `docs/ru/X.md` and `docs/en/X.md` count as one document.
@@ -81,7 +86,7 @@ model no longer has to choose a tool.
 |---|---|---:|
 | `search` | SQLite FTS5/BM25 hybrid, docs routing | 0.6 |
 | `symbols` | `symbol_index.search_symbols` per identifier | 1.0 |
-| `grep` | regex over the two most code-like identifiers, AST-scoped, 15 s | 0.3 |
+| `grep` | regex over every extracted identifier, AST-scoped, 15 s | 0.3 |
 
 **Pass 2 (parallel, only if pass 1 produced files/identifiers):**
 

@@ -579,7 +579,9 @@ class SearchCodeTool(MCPTool):
                 for r in (raw.get("results") or [])
             ]
             _files = [f for f in _files if f]
-        if _files and all(f.startswith("docs/") for f in _files):
+        from src.core.search.doc_paths import is_doc_path
+
+        if _files and all(is_doc_path(f) for f in _files):
             if re.search(r"[А-Яа-яЁё]", query):
                 result_str = result_str.rstrip() + (
                     "\n\n💡 Запрос на русском, а код и идентификаторы — на "

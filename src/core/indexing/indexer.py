@@ -120,7 +120,11 @@ class Indexer(IndexerTableMixin):
 
             _graph_db = get_graph_db_path(self.project_path)
             _pg = PropertyGraph(_graph_db)
-            self._symbol_index = SymbolIndexAdapter(_pg, mode=SymbolIndexAdapter.MODE_PURE)
+            self._symbol_index = SymbolIndexAdapter(
+                _pg,
+                mode=SymbolIndexAdapter.MODE_PURE,
+                project_root=self.project_path,
+            )
             logger.info(f"PropertyGraph: {_pg.count_nodes()} nodes, {_pg.count_edges()} edges")
             self._property_graph = _pg
 

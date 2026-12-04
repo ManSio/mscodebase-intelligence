@@ -2443,3 +2443,41 @@ WARNING. Вложенные junction удаляются как ссылки (`re
 red-team про `--root` не подтвердилось).
 
 **Merge:** PR #160 → main, commit `0a9266a` (PR-2, 20 files).
+
+## [2026-12-04] — Качество поиска: дефисный lookup, архив в impact, шум investigate
+
+**verified_from_clean_state:** ⚠️ не проверено — uncommitted; targeted pytest
+и ruff зелёные, полный прогон идёт в квитанции и pre-commit гейте.
+
+**C24 — дефисный запрос.** `search_code("real2-stress-0")` не находил маркер,
+`stress_real2_0` находил. FTS5 был ни при чём: оба слоя (`chunks_fts`,
+in-memory) возвращали строку. `prefers_docs` отправлял запрос в docs-only —
+дефис токенизировался в `real2 OR stress OR 0`, и архивные доки выигрывали
+BM25-маржу 14.03 против 0.73. Fix: identifier-shaped токен не маршрутизируется
+в docs. Сильные сигналы — `_`, `/`, `::`, CLI-флаг, dotted-name
+(`engine.Searcher`, `config.yaml`; версии и `readme.md` — нет); слабый дефис
+(`real2-stress-0` — letter-digit, `state-of-the-art`/`background-color` — нет)
+решается вхождением строки в код. camelCase/PascalCase и Windows-путь (`\`)
+распознаются как код; одиночный `/` (`and/or`) — корпус. Guard: classifier
+matrix, corpus-кейсы, мутации call-site и corpus-ветки краснеют.
+
+**P2-2 — архив как caller.** `docs/research/**` (старые .py-снимки) попадал в
+affected_files. Fix: archive-фильтр в legacy `SymbolIndex` и в живом
+`SymbolIndexAdapter` — incoming и outgoing в PURE-графе, hybrid-циклы и
+`get_architectural_diff`. Ревью нашло два блокера: callees в PURE не
+фильтровались, а diff читал in-memory словари, пустые в PURE, и молча
+возвращал пусто. Теперь diff читает PropertyGraph, относительный путь
+резолвится от корня проекта (передаётся в адаптер), а не от CWD. С root
+считаются только верхнеуровневые деревья (`src/archive` — обычный код), путь
+нормализуется (`..`, `.`, UNC, регистр) и сравнивается с root;
+`get_call_chain(direction="up")` тоже получает root. Guard: 8 сценариев на адаптер + legacy; 57 мутаций
+краснеют (baseline зелёный, 0 пропущенных якорей, round3-10). Открытые предсуществующие дыры (`find_references`, rename, `deps`) —
+в KNOWN_ISSUES, отдельный PR.
+
+**P2-1 — шум investigate.** `gate` (760 чанков) шёл наравне с `precommit` (2),
+топ занимал `cypher_sql`. Fix: `document_frequency` в chunk store + частотный
+фильтр (2% корпуса, 20..120; single identifier не режется; всё-генерик —
+самый редкий), в том числе на hint-ветке; docs не бустятся name-каналом
+для code-вопроса, демоушен путей регистронезависим. Guard: 5 тестов,
+мутация call-site и docs-guard краснеет; живой probe: топ-1
+`tools/verification/gates.py`, `cypher_sql` исчез.
