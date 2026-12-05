@@ -37,7 +37,7 @@
       "leaked": [],
       "any_of_missing": [],
       "error": "",
-      "excerpt": "📂 Project: C:\\Users\\owner\\AppData\\Local\\Temp\\mscb-foreign\\requests\n🔍 **Search:** `mode=fast` — **4** results (41ms, mode=fast)\n\n1. 📄 **src/requests/sessions.py** (line 637, root)\n```\nFILE: src/requests/sessions.py\nSYMBOLS: merge_setting merge_hooks SessionRedirectMixin Session session\nDOC:  requests.sessions ~~~~~~~~~~~~~~~~~ This module provides a Session object to manage and persist settings across requests (cookies, auth, proxies). \n// Scope: function_part | giant_function_part | requests.ses"
+      "excerpt": "📂 Project: <DATA>/AppData\\Local\\Temp\\mscb-foreign\\requests\n🔍 **Search:** `mode=fast` — **4** results (41ms, mode=fast)\n\n1. 📄 **src/requests/sessions.py** (line 637, root)\n```\nFILE: src/requests/sessions.py\nSYMBOLS: merge_setting merge_hooks SessionRedirectMixin Session session\nDOC:  requests.sessions ~~~~~~~~~~~~~~~~~ This module provides a Session object to manage and persist settings across requests (cookies, auth, proxies). \n// Scope: function_part | giant_function_part | requests.ses"
     },
     {
       "repo": "requests",
@@ -48,7 +48,7 @@
       "leaked": [],
       "any_of_missing": [],
       "error": "",
-      "excerpt": "📂 Project: C:\\Users\\owner\\AppData\\Local\\Temp\\mscb-foreign\\requests\n🔍 **Search:** `mode=fast` — **0** results (20ms, mode=fast)\n\nℹ️ *Nothing found*\n\n💡 **next_step:** результатов нет — уточните запрос или используйте `graph_query` для структурного поиска"
+      "excerpt": "📂 Project: <DATA>/AppData\\Local\\Temp\\mscb-foreign\\requests\n🔍 **Search:** `mode=fast` — **0** results (20ms, mode=fast)\n\nℹ️ *Nothing found*\n\n💡 **next_step:** результатов нет — уточните запрос или используйте `graph_query` для структурного поиска"
     },
     {
       "repo": "requests",
@@ -96,7 +96,7 @@
       "leaked": [],
       "any_of_missing": [],
       "error": "",
-      "excerpt": "📂 Project: C:\\Users\\owner\\AppData\\Local\\Temp\\mscb-foreign\\requests\n🔍 grep_code: `def send` — 8 matches (scope=code, 174ms, files=68)\n\ndocs/generated/MODULE_INDEX.md:46: | `BaseAdapter.send` | function definition | def send( | Sends PreparedRequest object. Returns Response object.  :param request: The :class:`PreparedReque... | 128 | — | — |\ndocs/generated/MODULE_INDEX.md:62: | `HTTPAdapter.send` | function definition | def send( | Sends PreparedRequest object. Returns Response object.  :param re"
+      "excerpt": "📂 Project: <DATA>/AppData\\Local\\Temp\\mscb-foreign\\requests\n🔍 grep_code: `def send` — 8 matches (scope=code, 174ms, files=68)\n\ndocs/generated/MODULE_INDEX.md:46: | `BaseAdapter.send` | function definition | def send( | Sends PreparedRequest object. Returns Response object.  :param request: The :class:`PreparedReque... | 128 | — | — |\ndocs/generated/MODULE_INDEX.md:62: | `HTTPAdapter.send` | function definition | def send( | Sends PreparedRequest object. Returns Response object.  :param re"
     },
     {
       "repo": "requests",
@@ -107,7 +107,7 @@
       "leaked": [],
       "any_of_missing": [],
       "error": "",
-      "excerpt": "📂 Project: C:\\Users\\owner\\AppData\\Local\\Temp\\mscb-foreign\\requests\n🔍 **Search:** `mode=quality` — **5** results (8ms, mode=quality)\n\n1. 📄 **docs/conf.py** (line 240, docs)\n```\nFILE: docs/conf.py\nSYMBOLS: \nDOC: \n// Scope: lines | fallback_lines | conf\n# Latex figure (float) alignment\n    #'figure_align': 'htbp',\n}\n\n# Grouping the document tree into LaTeX files. List of tuples\n# (source start file, target name, title,\n#  author, documentclass [howto, manual, or own class]).\nlatex_documents = [\n   "
+      "excerpt": "📂 Project: <DATA>/AppData\\Local\\Temp\\mscb-foreign\\requests\n🔍 **Search:** `mode=quality` — **5** results (8ms, mode=quality)\n\n1. 📄 **docs/conf.py** (line 240, docs)\n```\nFILE: docs/conf.py\nSYMBOLS: \nDOC: \n// Scope: lines | fallback_lines | conf\n# Latex figure (float) alignment\n    #'figure_align': 'htbp',\n}\n\n# Grouping the document tree into LaTeX files. List of tuples\n# (source start file, target name, title,\n#  author, documentclass [howto, manual, or own class]).\nlatex_documents = [\n   "
     },
     {
       "repo": "requests",
@@ -129,7 +129,7 @@
       "leaked": [],
       "any_of_missing": [],
       "error": "",
-      "excerpt": "{\n  \"status\": \"error\",\n  \"message\": \"File not found: C:\\\\Users\\\\owner\\\\AppData\\\\Local\\\\Temp\\\\mscb-foreign\\\\requests\\\\sessions.py\"\n}"
+      "excerpt": "{\n  \"status\": \"error\",\n  \"message\": \"File not found: <DATA>/AppData\\\\Local\\\\Temp\\\\mscb-foreign\\\\requests\\\\sessions.py\"\n}"
     },
     {
       "repo": "requests",
@@ -140,7 +140,7 @@
       "leaked": [],
       "any_of_missing": [],
       "error": "",
-      "excerpt": "📂 Project: C:\\Users\\owner\\AppData\\Local\\Temp\\mscb-foreign\\requests\n🔍 **Search:** `mode=fast` — **1** results (25ms, mode=fast)\n\n1. 📄 **e2e_marker.py** (line 1, root)\n```\nFILE: e2e_marker.py\nSYMBOLS: e2e_marker_requests_20261205\nDOC: \n// Scope: function | function_definition | c:.users.owner.appdata.local.temp.mscb-foreign.requests.e2e_marker.py\ndef e2e_marker_requests_20261205():\r\n    return 'e2e_marker_requests_20261205'\n```\n\n💡 **next_step:** для графа вызовов символа используйте `get_symbol_in"
+      "excerpt": "📂 Project: <DATA>/AppData\\Local\\Temp\\mscb-foreign\\requests\n🔍 **Search:** `mode=fast` — **1** results (25ms, mode=fast)\n\n1. 📄 **e2e_marker.py** (line 1, root)\n```\nFILE: e2e_marker.py\nSYMBOLS: e2e_marker_requests_20261205\nDOC: \n// Scope: function | function_definition | <DATA>.appdata.local.temp.mscb-foreign.requests.e2e_marker.py\ndef e2e_marker_requests_20261205():\r\n    return 'e2e_marker_requests_20261205'\n```\n\n💡 **next_step:** для графа вызовов символа используйте `get_symbol_in"
     },
     {
       "repo": "requests",
@@ -151,7 +151,7 @@
       "leaked": [],
       "any_of_missing": [],
       "error": "",
-      "excerpt": "📂 Project: C:\\Users\\owner\\AppData\\Local\\Temp\\mscb-foreign\\requests\n🔍 **Search:** `mode=fast` — **0** results (23ms, mode=fast)\n\nℹ️ *Nothing found*\n\n💡 **next_step:** результатов нет — уточните запрос или используйте `graph_query` для структурного поиска"
+      "excerpt": "📂 Project: <DATA>/AppData\\Local\\Temp\\mscb-foreign\\requests\n🔍 **Search:** `mode=fast` — **0** results (23ms, mode=fast)\n\nℹ️ *Nothing found*\n\n💡 **next_step:** результатов нет — уточните запрос или используйте `graph_query` для структурного поиска"
     },
     {
       "repo": "express",
@@ -181,7 +181,7 @@
       "leaked": [],
       "any_of_missing": [],
       "error": "",
-      "excerpt": "📂 Project: C:\\Users\\owner\\AppData\\Local\\Temp\\mscb-foreign\\express\n🔍 **Search:** `mode=fast` — **1** results (34ms, mode=fast)\n\n1. 📄 **lib/express.js** (line 36, root)\n```\nFILE: lib/express.js\nSYMBOLS: \nDOC: \n// Scope: function | function_declaration | c:.users.owner.appdata.local.temp.mscb-foreign.express.lib.express.js\nfunction createApplication() {\r\n  var app = function(req, res, next) {\r\n    app.handle(req, res, next);\r\n  };\r\n\r\n  mixin(app, EventEmitter.prototype, false);\r\n  mixin(app, proto,"
+      "excerpt": "📂 Project: <DATA>/AppData\\Local\\Temp\\mscb-foreign\\express\n🔍 **Search:** `mode=fast` — **1** results (34ms, mode=fast)\n\n1. 📄 **lib/express.js** (line 36, root)\n```\nFILE: lib/express.js\nSYMBOLS: \nDOC: \n// Scope: function | function_declaration | <DATA>.appdata.local.temp.mscb-foreign.express.lib.express.js\nfunction createApplication() {\r\n  var app = function(req, res, next) {\r\n    app.handle(req, res, next);\r\n  };\r\n\r\n  mixin(app, EventEmitter.prototype, false);\r\n  mixin(app, proto,"
     },
     {
       "repo": "express",
@@ -192,7 +192,7 @@
       "leaked": [],
       "any_of_missing": [],
       "error": "",
-      "excerpt": "📂 Project: C:\\Users\\owner\\AppData\\Local\\Temp\\mscb-foreign\\express\n🔍 **Search:** `mode=fast` — **0** results (20ms, mode=fast)\n\nℹ️ *Nothing found*\n\n💡 **next_step:** результатов нет — уточните запрос или используйте `graph_query` для структурного поиска"
+      "excerpt": "📂 Project: <DATA>/AppData\\Local\\Temp\\mscb-foreign\\express\n🔍 **Search:** `mode=fast` — **0** results (20ms, mode=fast)\n\nℹ️ *Nothing found*\n\n💡 **next_step:** результатов нет — уточните запрос или используйте `graph_query` для структурного поиска"
     },
     {
       "repo": "express",
@@ -229,7 +229,7 @@
       "leaked": [],
       "any_of_missing": [],
       "error": "",
-      "excerpt": "🧭 investigate: `where is createApplication defined`\n   identifiers: createApplication\n   results: 5\n   exact: createApplication=2\n   verdict: answer (0.95) — function at lib/express.js:36 (row 1)\n\n1. lib/express.js:36  [grep+search]  ✓def:function ✓exact\n   FILE: lib/express.js\nSYMBOLS: \nDOC: \n// Scope: function | function_declaration | c:.users.owner.appdata.local.temp.mscb-foreign.express.lib.express.js\n// File: C:\\Users\\owner\\AppDa\n2. .github/workflows/legacy.yml:0  [search]\n   FILE: .github/"
+      "excerpt": "🧭 investigate: `where is createApplication defined`\n   identifiers: createApplication\n   results: 5\n   exact: createApplication=2\n   verdict: answer (0.95) — function at lib/express.js:36 (row 1)\n\n1. lib/express.js:36  [grep+search]  ✓def:function ✓exact\n   FILE: lib/express.js\nSYMBOLS: \nDOC: \n// Scope: function | function_declaration | <DATA>.appdata.local.temp.mscb-foreign.express.lib.express.js\n// File: <DATA>/AppDa\n2. .github/workflows/legacy.yml:0  [search]\n   FILE: .github/"
     },
     {
       "repo": "express",
@@ -240,7 +240,7 @@
       "leaked": [],
       "any_of_missing": [],
       "error": "",
-      "excerpt": "📂 Project: C:\\Users\\owner\\AppData\\Local\\Temp\\mscb-foreign\\express\n🔍 grep_code: `createApplication` — 2 matches (scope=code, 154ms, files=177)\n\nlib/express.js:27: exports = module.exports = createApplication;\nlib/express.js:36: function createApplication() {\nℹ️ 1 more match(es) inside comments/strings (scope=\"code\" skips them; scope=\"all\" shows them)."
+      "excerpt": "📂 Project: <DATA>/AppData\\Local\\Temp\\mscb-foreign\\express\n🔍 grep_code: `createApplication` — 2 matches (scope=code, 154ms, files=177)\n\nlib/express.js:27: exports = module.exports = createApplication;\nlib/express.js:36: function createApplication() {\nℹ️ 1 more match(es) inside comments/strings (scope=\"code\" skips them; scope=\"all\" shows them)."
     },
     {
       "repo": "express",
@@ -251,7 +251,7 @@
       "leaked": [],
       "any_of_missing": [],
       "error": "",
-      "excerpt": "📂 Project: C:\\Users\\owner\\AppData\\Local\\Temp\\mscb-foreign\\express\n🔍 **Search:** `mode=quality` — **5** results (5ms, mode=quality)\n\n1. 📄 **Readme.md** (line 80, root)\n```\nFILE: Readme.md\nSYMBOLS: \nDOC: \n// Scope: section | markdown_section | c:.users.owner.appdata.local.temp.mscb-foreign.express.readme.md\nFrom C:\\Users\\owner\\AppData\\Local\\Temp\\mscb-foreign\\express\\Readme.md, section '## Docs & Community':\n## Docs & Community\n\n* [Website and Documentation](https://expressjs.com/) - [[website repo"
+      "excerpt": "📂 Project: <DATA>/AppData\\Local\\Temp\\mscb-foreign\\express\n🔍 **Search:** `mode=quality` — **5** results (5ms, mode=quality)\n\n1. 📄 **Readme.md** (line 80, root)\n```\nFILE: Readme.md\nSYMBOLS: \nDOC: \n// Scope: section | markdown_section | <DATA>.appdata.local.temp.mscb-foreign.express.readme.md\nFrom <DATA>/AppData\\Local\\Temp\\mscb-foreign\\express\\Readme.md, section '## Docs & Community':\n## Docs & Community\n\n* [Website and Documentation](https://expressjs.com/) - [[website repo"
     },
     {
       "repo": "express",
@@ -273,7 +273,7 @@
       "leaked": [],
       "any_of_missing": [],
       "error": "",
-      "excerpt": "{\n  \"status\": \"ok\",\n  \"path\": \"C:\\\\Users\\\\owner\\\\AppData\\\\Local\\\\Temp\\\\mscb-foreign\\\\express\\\\lib\\\\express.js\",\n  \"source\": \"disk\",\n  \"encoding\": \"utf-8\",\n  \"total_lines\": 82,\n  \"total_chars\": 1636,\n  \"content\": \"/*!\\n * express\\n * Copyright(c) 2009-2013 TJ Holowaychuk\",\n  \"truncated\": true\n}"
+      "excerpt": "{\n  \"status\": \"ok\",\n  \"path\": \"<DATA>/AppData\\\\Local\\\\Temp\\\\mscb-foreign\\\\express\\\\lib\\\\express.js\",\n  \"source\": \"disk\",\n  \"encoding\": \"utf-8\",\n  \"total_lines\": 82,\n  \"total_chars\": 1636,\n  \"content\": \"/*!\\n * express\\n * Copyright(c) 2009-2013 TJ Holowaychuk\",\n  \"truncated\": true\n}"
     },
     {
       "repo": "express",
@@ -284,7 +284,7 @@
       "leaked": [],
       "any_of_missing": [],
       "error": "",
-      "excerpt": "📂 Project: C:\\Users\\owner\\AppData\\Local\\Temp\\mscb-foreign\\express\n🔍 **Search:** `mode=fast` — **1** results (25ms, mode=fast)\n\n1. 📄 **e2e_marker.py** (line 1, root)\n```\nFILE: e2e_marker.py\nSYMBOLS: e2e_marker_express_20261205\nDOC: \n// Scope: function | function_definition | c:.users.owner.appdata.local.temp.mscb-foreign.express.e2e_marker.py\ndef e2e_marker_express_20261205():\r\n    return 'e2e_marker_express_20261205'\n```\n\n💡 **next_step:** для графа вызовов символа используйте `get_symbol_info`; "
+      "excerpt": "📂 Project: <DATA>/AppData\\Local\\Temp\\mscb-foreign\\express\n🔍 **Search:** `mode=fast` — **1** results (25ms, mode=fast)\n\n1. 📄 **e2e_marker.py** (line 1, root)\n```\nFILE: e2e_marker.py\nSYMBOLS: e2e_marker_express_20261205\nDOC: \n// Scope: function | function_definition | <DATA>.appdata.local.temp.mscb-foreign.express.e2e_marker.py\ndef e2e_marker_express_20261205():\r\n    return 'e2e_marker_express_20261205'\n```\n\n💡 **next_step:** для графа вызовов символа используйте `get_symbol_info`; "
     },
     {
       "repo": "express",
@@ -295,7 +295,7 @@
       "leaked": [],
       "any_of_missing": [],
       "error": "",
-      "excerpt": "📂 Project: C:\\Users\\owner\\AppData\\Local\\Temp\\mscb-foreign\\express\n🔍 **Search:** `mode=fast` — **0** results (23ms, mode=fast)\n\nℹ️ *Nothing found*\n\n💡 **next_step:** результатов нет — уточните запрос или используйте `graph_query` для структурного поиска"
+      "excerpt": "📂 Project: <DATA>/AppData\\Local\\Temp\\mscb-foreign\\express\n🔍 **Search:** `mode=fast` — **0** results (23ms, mode=fast)\n\nℹ️ *Nothing found*\n\n💡 **next_step:** результатов нет — уточните запрос или используйте `graph_query` для структурного поиска"
     },
     {
       "repo": "ripgrep",
@@ -325,7 +325,7 @@
       "leaked": [],
       "any_of_missing": [],
       "error": "",
-      "excerpt": "📂 Project: C:\\Users\\owner\\AppData\\Local\\Temp\\mscb-foreign\\ripgrep\n🔍 **Search:** `mode=fast` — **5** results (24ms, mode=fast)\n\n1. 📄 **crates/ignore/src/walk.rs** (line 574, root)\n```\nFILE: crates/ignore/src/walk.rs\nSYMBOLS: \nDOC: \n// Scope: function | function_item | walk\npub fn new<P: AsRef<Path>>(path: P) -> WalkBuilder {\r\n        WalkBuilder::from_iter([path])\r\n    }\n```\n\n2. 📄 **crates/ignore/src/walk.rs** (line 604, root)\n```\nFILE: crates/ignore/src/walk.rs\nSYMBOLS: \nDOC: \n// Scope: function"
+      "excerpt": "📂 Project: <DATA>/AppData\\Local\\Temp\\mscb-foreign\\ripgrep\n🔍 **Search:** `mode=fast` — **5** results (24ms, mode=fast)\n\n1. 📄 **crates/ignore/src/walk.rs** (line 574, root)\n```\nFILE: crates/ignore/src/walk.rs\nSYMBOLS: \nDOC: \n// Scope: function | function_item | walk\npub fn new<P: AsRef<Path>>(path: P) -> WalkBuilder {\r\n        WalkBuilder::from_iter([path])\r\n    }\n```\n\n2. 📄 **crates/ignore/src/walk.rs** (line 604, root)\n```\nFILE: crates/ignore/src/walk.rs\nSYMBOLS: \nDOC: \n// Scope: function"
     },
     {
       "repo": "ripgrep",
@@ -336,7 +336,7 @@
       "leaked": [],
       "any_of_missing": [],
       "error": "",
-      "excerpt": "📂 Project: C:\\Users\\owner\\AppData\\Local\\Temp\\mscb-foreign\\ripgrep\n🔍 **Search:** `mode=fast` — **0** results (21ms, mode=fast)\n\nℹ️ *Nothing found*\n\n💡 **next_step:** результатов нет — уточните запрос или используйте `graph_query` для структурного поиска"
+      "excerpt": "📂 Project: <DATA>/AppData\\Local\\Temp\\mscb-foreign\\ripgrep\n🔍 **Search:** `mode=fast` — **0** results (21ms, mode=fast)\n\nℹ️ *Nothing found*\n\n💡 **next_step:** результатов нет — уточните запрос или используйте `graph_query` для структурного поиска"
     },
     {
       "repo": "ripgrep",
@@ -373,7 +373,7 @@
       "leaked": [],
       "any_of_missing": [],
       "error": "",
-      "excerpt": "🧭 investigate: `where is WalkBuilder defined`\n   identifiers: WalkBuilder\n   results: 5\n   exact: WalkBuilder=103\n   verdict: caveat (0.35) — partial evidence: no verified declaration\n\n1. crates/ignore/src/walk.rs:1072  [search]  ✓exact\n   FILE: crates/ignore/src/walk.rs\nSYMBOLS: \nDOC: \n// Scope: function | function_item | walk\n// File: C:\\Users\\owner\\AppData\\Local\\Temp\\mscb-foreign\\ripgrep\\crates\\ignore\\src\\walk.rs \n2. crates/ignore/src/walk.rs:999  [search]  ✓exact\n   FILE: crates/ignore/src/w"
+      "excerpt": "🧭 investigate: `where is WalkBuilder defined`\n   identifiers: WalkBuilder\n   results: 5\n   exact: WalkBuilder=103\n   verdict: caveat (0.35) — partial evidence: no verified declaration\n\n1. crates/ignore/src/walk.rs:1072  [search]  ✓exact\n   FILE: crates/ignore/src/walk.rs\nSYMBOLS: \nDOC: \n// Scope: function | function_item | walk\n// File: <DATA>/AppData\\Local\\Temp\\mscb-foreign\\ripgrep\\crates\\ignore\\src\\walk.rs \n2. crates/ignore/src/walk.rs:999  [search]  ✓exact\n   FILE: crates/ignore/src/w"
     },
     {
       "repo": "ripgrep",
@@ -384,7 +384,7 @@
       "leaked": [],
       "any_of_missing": [],
       "error": "",
-      "excerpt": "📂 Project: C:\\Users\\owner\\AppData\\Local\\Temp\\mscb-foreign\\ripgrep\n🔍 grep_code: `struct WalkBuilder` — 1 matches (scope=code, 80ms, files=153)\n\ncrates/ignore/src/walk.rs:510: pub struct WalkBuilder {"
+      "excerpt": "📂 Project: <DATA>/AppData\\Local\\Temp\\mscb-foreign\\ripgrep\n🔍 grep_code: `struct WalkBuilder` — 1 matches (scope=code, 80ms, files=153)\n\ncrates/ignore/src/walk.rs:510: pub struct WalkBuilder {"
     },
     {
       "repo": "ripgrep",
@@ -395,7 +395,7 @@
       "leaked": [],
       "any_of_missing": [],
       "error": "",
-      "excerpt": "📂 Project: C:\\Users\\owner\\AppData\\Local\\Temp\\mscb-foreign\\ripgrep\n🔍 **Search:** `ripgrep usage documentation` — **5** results (12ms, mode=quality)\n\n1. 📄 **crates/globset/README.md** (line 15, root)\n```\nFILE: crates/globset/README.md\nSYMBOLS: \nDOC: \n// Scope: section | markdown_section | c:.users.owner.appdata.local.temp.mscb-foreign.ripgrep.crates.globset.readme.md\nFrom C:\\Users\\owner\\AppData\\Local\\Temp\\mscb-foreign\\ripgrep\\crates\\globset\\README.md, section '### Usage':\n### Usage\n\nAdd this to yo"
+      "excerpt": "📂 Project: <DATA>/AppData\\Local\\Temp\\mscb-foreign\\ripgrep\n🔍 **Search:** `ripgrep usage documentation` — **5** results (12ms, mode=quality)\n\n1. 📄 **crates/globset/README.md** (line 15, root)\n```\nFILE: crates/globset/README.md\nSYMBOLS: \nDOC: \n// Scope: section | markdown_section | <DATA>.appdata.local.temp.mscb-foreign.ripgrep.crates.globset.readme.md\nFrom <DATA>/AppData\\Local\\Temp\\mscb-foreign\\ripgrep\\crates\\globset\\README.md, section '### Usage':\n### Usage\n\nAdd this to yo"
     },
     {
       "repo": "ripgrep",
@@ -417,7 +417,7 @@
       "leaked": [],
       "any_of_missing": [],
       "error": "",
-      "excerpt": "{\n  \"status\": \"error\",\n  \"message\": \"File not found: C:\\\\Users\\\\owner\\\\AppData\\\\Local\\\\Temp\\\\mscb-foreign\\\\ripgrep\\\\walk.rs\"\n}"
+      "excerpt": "{\n  \"status\": \"error\",\n  \"message\": \"File not found: <DATA>/AppData\\\\Local\\\\Temp\\\\mscb-foreign\\\\ripgrep\\\\walk.rs\"\n}"
     },
     {
       "repo": "ripgrep",
@@ -428,7 +428,7 @@
       "leaked": [],
       "any_of_missing": [],
       "error": "",
-      "excerpt": "📂 Project: C:\\Users\\owner\\AppData\\Local\\Temp\\mscb-foreign\\ripgrep\n🔍 **Search:** `mode=fast` — **1** results (27ms, mode=fast)\n\n1. 📄 **e2e_marker.py** (line 1, root)\n```\nFILE: e2e_marker.py\nSYMBOLS: e2e_marker_ripgrep_20261205\nDOC: \n// Scope: function | function_definition | c:.users.owner.appdata.local.temp.mscb-foreign.ripgrep.e2e_marker.py\ndef e2e_marker_ripgrep_20261205():\r\n    return 'e2e_marker_ripgrep_20261205'\n```\n\n💡 **next_step:** для графа вызовов символа используйте `get_symbol_info`; "
+      "excerpt": "📂 Project: <DATA>/AppData\\Local\\Temp\\mscb-foreign\\ripgrep\n🔍 **Search:** `mode=fast` — **1** results (27ms, mode=fast)\n\n1. 📄 **e2e_marker.py** (line 1, root)\n```\nFILE: e2e_marker.py\nSYMBOLS: e2e_marker_ripgrep_20261205\nDOC: \n// Scope: function | function_definition | <DATA>.appdata.local.temp.mscb-foreign.ripgrep.e2e_marker.py\ndef e2e_marker_ripgrep_20261205():\r\n    return 'e2e_marker_ripgrep_20261205'\n```\n\n💡 **next_step:** для графа вызовов символа используйте `get_symbol_info`; "
     },
     {
       "repo": "ripgrep",
@@ -439,7 +439,7 @@
       "leaked": [],
       "any_of_missing": [],
       "error": "",
-      "excerpt": "📂 Project: C:\\Users\\owner\\AppData\\Local\\Temp\\mscb-foreign\\ripgrep\n🔍 **Search:** `mode=fast` — **0** results (25ms, mode=fast)\n\nℹ️ *Nothing found*\n\n💡 **next_step:** результатов нет — уточните запрос или используйте `graph_query` для структурного поиска"
+      "excerpt": "📂 Project: <DATA>/AppData\\Local\\Temp\\mscb-foreign\\ripgrep\n🔍 **Search:** `mode=fast` — **0** results (25ms, mode=fast)\n\nℹ️ *Nothing found*\n\n💡 **next_step:** результатов нет — уточните запрос или используйте `graph_query` для структурного поиска"
     }
   ]
 }

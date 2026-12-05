@@ -283,7 +283,7 @@
       "forbidden_hits": [],
       "error": "",
       "note": "2 files, isolated data dir",
-      "excerpt": "❌ Unknown index sub-action: 'c:\\users\\owner\\appdata\\local\\temp\\mscb-e2e-99q7h75g'. Available: status | progress | timeline | health | project_dir | notify"
+      "excerpt": "❌ Unknown index sub-action: '<DATA>/appdata\\local\\temp\\mscb-e2e-99q7h75g'. Available: status | progress | timeline | health | project_dir | notify"
     },
     {
       "name": "sandbox: write-capable when it owns the lock",
@@ -307,7 +307,7 @@
       "forbidden_hits": [],
       "error": "",
       "note": "",
-      "excerpt": "{\"ok\": false, \"error\": {\"code\": \"INDEX_NOT_READY\", \"message\": \"Index is not ready\", \"next_action\": \"Index is empty or building. Call intel_trigger_reindex(mode='incremental') and poll intel_get_job_status until 'completed'.\", \"details\": {\"status\": \"warning\", \"recoverable\": true, \"tool\": \"search_code\", \"detail\": \"Index is empty for C:\\\\Users\\\\owner\\\\AppData\\\\Local\\\\Temp\\\\mscb-e2e-99q7h75g and no indexing was started. Run codebase(action='index', path='project_dir').\", \"latency_ms\": 1067}}}"
+      "excerpt": "{\"ok\": false, \"error\": {\"code\": \"INDEX_NOT_READY\", \"message\": \"Index is not ready\", \"next_action\": \"Index is empty or building. Call intel_trigger_reindex(mode='incremental') and poll intel_get_job_status until 'completed'.\", \"details\": {\"status\": \"warning\", \"recoverable\": true, \"tool\": \"search_code\", \"detail\": \"Index is empty for <DATA>/AppData\\\\Local\\\\Temp\\\\mscb-e2e-99q7h75g and no indexing was started. Run codebase(action='index', path='project_dir').\", \"latency_ms\": 1067}}}"
     },
     {
       "name": "sandbox: notify_change makes new code searchable",
@@ -318,7 +318,7 @@
       "forbidden_hits": [],
       "error": "",
       "note": "",
-      "excerpt": "📂 Project: C:\\Users\\owner\\AppData\\Local\\Temp\\mscb-e2e-99q7h75g\n🔍 **Search:** `mode=fast` — **2** results (31ms, mode=fast)\n\n1. 📄 **src/app.py** (line 4, root)\n```\nFILE: src/app.py\nSYMBOLS: hello goodbye_marker\nDOC: \n// Scope: function | function_definition | app\ndef goodbye_marker():\r\n    return 'goodbye-marker'\n```\n\n2. 📄 **src/app.py** (line 1, root)\n```\nFILE: src/app.py\nSYMBOLS: hello goodbye_marker\nDOC: \n// Scope: function | function_definition | app\ndef hello():\r\n    return 'hello-world'\n```\n\n💡 **next_step:** для графа вызовов символа используйте `get_symbol_info`; для оценки влияния — `im"
+      "excerpt": "📂 Project: <DATA>/AppData\\Local\\Temp\\mscb-e2e-99q7h75g\n🔍 **Search:** `mode=fast` — **2** results (31ms, mode=fast)\n\n1. 📄 **src/app.py** (line 4, root)\n```\nFILE: src/app.py\nSYMBOLS: hello goodbye_marker\nDOC: \n// Scope: function | function_definition | app\ndef goodbye_marker():\r\n    return 'goodbye-marker'\n```\n\n2. 📄 **src/app.py** (line 1, root)\n```\nFILE: src/app.py\nSYMBOLS: hello goodbye_marker\nDOC: \n// Scope: function | function_definition | app\ndef hello():\r\n    return 'hello-world'\n```\n\n💡 **next_step:** для графа вызовов символа используйте `get_symbol_info`; для оценки влияния — `im"
     },
     {
       "name": "sandbox: deleted file is no longer served",
@@ -329,7 +329,7 @@
       "forbidden_hits": [],
       "error": "",
       "note": "",
-      "excerpt": "{\"ok\": false, \"error\": {\"code\": \"INDEX_NOT_READY\", \"message\": \"Index is not ready\", \"next_action\": \"Index is empty or building. Call intel_trigger_reindex(mode='incremental') and poll intel_get_job_status until 'completed'.\", \"details\": {\"status\": \"warning\", \"recoverable\": true, \"tool\": \"search_code\", \"detail\": \"Index is empty for C:\\\\Users\\\\owner\\\\AppData\\\\Local\\\\Temp\\\\mscb-e2e-99q7h75g and no indexing was started. Run codebase(action='index', path='project_dir').\", \"latency_ms\": 1049}}}"
+      "excerpt": "{\"ok\": false, \"error\": {\"code\": \"INDEX_NOT_READY\", \"message\": \"Index is not ready\", \"next_action\": \"Index is empty or building. Call intel_trigger_reindex(mode='incremental') and poll intel_get_job_status until 'completed'.\", \"details\": {\"status\": \"warning\", \"recoverable\": true, \"tool\": \"search_code\", \"detail\": \"Index is empty for <DATA>/AppData\\\\Local\\\\Temp\\\\mscb-e2e-99q7h75g and no indexing was started. Run codebase(action='index', path='project_dir').\", \"latency_ms\": 1049}}}"
     }
   ]
 }
