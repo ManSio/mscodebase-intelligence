@@ -1,0 +1,335 @@
+{
+  "at": "2026-12-05T13:23:50",
+  "project": "D:\\Project\\MSCodeBase",
+  "head": "680c4f8",
+  "total": 28,
+  "passed": 21,
+  "failed": 7,
+  "results": [
+    {
+      "name": "health: index and commit",
+      "passed": false,
+      "tool": "get_health_report",
+      "duration_ms": 1057,
+      "missing": [
+        "\"last_commit\": \"680c4f8\""
+      ],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "live host holds the write lock; read-only is expected",
+      "excerpt": "{\n  \"timestamp\": \"2026-12-05T13:21:58.744991\",\n  \"overall_health\": \"critical\",\n  \"issues\": [\n    {\n      \"component\": \"database_lock\",\n      \"message\": \"База занята другим процессом MCP — работаю read-only. Запись/индексация будут отвергнуты до освобождения lock-а. Детали: PID lock held by healthy pid=18572 (wait=False: не ждём живого держателя)\",\n      \"remedy\": \"Закройте второе окно/сессию с этим data-dir или задайте этой сессии свой MSCODEBASE_DATA_DIR.\"\n    }\n  ],\n  \"warnings\": [],\n  \"metrics\": {\n    \"total_chunks\": 7920,\n    \"unique_files\": 557,\n    \"indexer_status\": \"active\",\n    \"write_"
+    },
+    {
+      "name": "health: write mode is explicit",
+      "passed": true,
+      "tool": "get_health_report",
+      "duration_ms": 1057,
+      "missing": [],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "",
+      "excerpt": "{\n  \"timestamp\": \"2026-12-05T13:21:58.744991\",\n  \"overall_health\": \"critical\",\n  \"issues\": [\n    {\n      \"component\": \"database_lock\",\n      \"message\": \"База занята другим процессом MCP — работаю read-only. Запись/индексация будут отвергнуты до освобождения lock-а. Детали: PID lock held by healthy pid=18572 (wait=False: не ждём живого держателя)\",\n      \"remedy\": \"Закройте второе окно/сессию с этим data-dir или задайте этой сессии свой MSCODEBASE_DATA_DIR.\"\n    }\n  ],\n  \"warnings\": [],\n  \"metrics\": {\n    \"total_chunks\": 7920,\n    \"unique_files\": 557,\n    \"indexer_status\": \"active\",\n    \"write_"
+    },
+    {
+      "name": "search: known symbol -> definition file",
+      "passed": true,
+      "tool": "search_code",
+      "duration_ms": 182,
+      "missing": [],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "",
+      "excerpt": "📂 Project: D:\\Project\\MSCodeBase\n🔍 **Search:** `mode=fast` — **6** results (137ms, mode=fast)\n\n1. 📄 **src/core/di_container.py** (line 177, core)\n```\nFILE: src/core/di_container.py\nSYMBOLS: ProjectRootKey IndexerFactoryKey GitUrlSourceFactoryKey ServiceCollection create_service_collection _make_local_source\nDOC: Dependency Injection Container для MSCodeBase. Одно место регистрации всех зависимостей. Каждый компонент получает только то, что ему нужно (Constructor Injection). Решает проблему тройной инициализации: - main.py создавал одни компоненты - hybrid_server.py дублировал всю инициализацию"
+    },
+    {
+      "name": "search: hyphenated identifier (P2-7 live)",
+      "passed": true,
+      "tool": "search_code",
+      "duration_ms": 589,
+      "missing": [],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "",
+      "excerpt": "📂 Project: D:\\Project\\MSCodeBase\n🔍 **Search:** `mode=fast` — **5** results (52ms, mode=fast)\n\n1. 📄 **scripts/verify_diary.py** (line 784, scripts)\n   📞 **Called by:** `test_cli_unknown_tool` in D:/Project/MSCodeBase/tests/test_cli.py:49, `test_cli_bad_args` in D:/Project/MSCodeBase/tests/test_cli.py:55\n   *...and 1 more*\n```\nFILE: scripts/verify_diary.py\nSYMBOLS: SymbolCache _extract_code_functions _extract_code_classes DiaryEntry parse_diary check_symbol_exists _check_test_file_exists _kill_git_tree _commit_creation_flags resolve_commits check_commit_exists gate_zero_full_suite run_verificati"
+    },
+    {
+      "name": "search: hyphenated identifier in quality mode",
+      "passed": true,
+      "tool": "search_code",
+      "duration_ms": 270,
+      "missing": [],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "",
+      "excerpt": "📂 Project: D:\\Project\\MSCodeBase\n🔍 **Search:** `mode=quality` — **5** results (24ms, mode=quality)\n\n1. 📄 **scripts/verify_diary.py** (line 784, scripts)\n   📞 **Called by:** `test_cli_unknown_tool` in D:/Project/MSCodeBase/tests/test_cli.py:49, `test_cli_bad_args` in D:/Project/MSCodeBase/tests/test_cli.py:55\n   *...and 1 more*\n```\nFILE: scripts/verify_diary.py\nSYMBOLS: SymbolCache _extract_code_functions _extract_code_classes DiaryEntry parse_diary check_symbol_exists _check_test_file_exists _kill_git_tree _commit_creation_flags resolve_commits check_commit_exists gate_zero_full_suite run_veri"
+    },
+    {
+      "name": "search: docs question reaches pipeline doc",
+      "passed": true,
+      "tool": "search_code",
+      "duration_ms": 608,
+      "missing": [],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "",
+      "excerpt": "📂 Project: D:\\Project\\MSCodeBase\n🔍 **Search:** `where is the search pipeline` — **5** results (30ms, mode=quality)\n\n1. 📄 **docs/blog/bootstrap-pipeline.md** (line 10, docs)\n```\nFILE: docs/blog/bootstrap-pipeline.md\nSYMBOLS: \nDOC: \n// Scope: section | markdown_section | blog.bootstrap-pipeline\nFrom D:\\Project\\MSCodeBase\\docs\\blog\\bootstrap-pipeline.md, section '## Where It Started':\n## Where It Started\n\nThe problem to which everything traces back: **RAG search across an unfamiliar codebase sees the code, but misses the intent.** Embeddings find a chunk by keywords, PropertyGraph finds a symbol "
+    },
+    {
+      "name": "search: absent subject is not invented",
+      "passed": true,
+      "tool": "search_code",
+      "duration_ms": 82405,
+      "missing": [],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "empty/abstain is acceptable; a code hit is not",
+      "excerpt": "📂 Project: D:\\Project\\MSCodeBase\n\n🔍 **Grep fallback** (index empty/corrupted, 1 results):\n  experiments\\e2e-audit-2026-12-05\\probe_e2e.py:135: r = await c.call(\"search_code\", {\"query\": \"zzzz_no_such_symbol_98765\",\n\n💡 **next_step:** для графа вызовов символа используйте `get_symbol_info`; для оценки влияния — `impact_analysis`"
+    },
+    {
+      "name": "search: empty query is refused",
+      "passed": true,
+      "tool": "search_code",
+      "duration_ms": 9,
+      "missing": [],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "",
+      "excerpt": "❌ Query is empty"
+    },
+    {
+      "name": "investigate: precommit gate (P2-1 live)",
+      "passed": false,
+      "tool": "investigate",
+      "duration_ms": 2037,
+      "missing": [
+        "gates.py"
+      ],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "",
+      "excerpt": "🧭 investigate: `where is the precommit gate`\n   identifiers: precommit\n   results: 5\n   exact: precommit=4\n   verdict: abstain (0.10) — 2 occurrence(s) only inside comments/strings (scope=\"code\"); grep_code(scope=\"all\") shows them\n   ⚠️ the rows below are neighbours — no row carries evidence for this question\n\n1. src/mcp/tools/investigate_tool.py:1101  [search]\n   FILE: src/mcp/tools/investigate_tool.py\nSYMBOLS: body_contains name_rows _memory_hits _identifiers _df_cap _identifier_df _drop_generic_identifiers _relpath _abstains _should_absta\n2. tests/test_precommit_hook_contract.py:86  [defini"
+    },
+    {
+      "name": "investigate: generic 'gate' is not an identifier",
+      "passed": true,
+      "tool": "investigate",
+      "duration_ms": 2037,
+      "missing": [],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "",
+      "excerpt": "🧭 investigate: `where is the precommit gate`\n   identifiers: precommit\n   results: 5\n   exact: precommit=4\n   verdict: abstain (0.10) — 2 occurrence(s) only inside comments/strings (scope=\"code\"); grep_code(scope=\"all\") shows them\n   ⚠️ the rows below are neighbours — no row carries evidence for this question\n\n1. src/mcp/tools/investigate_tool.py:1101  [search]\n   FILE: src/mcp/tools/investigate_tool.py\nSYMBOLS: body_contains name_rows _memory_hits _identifiers _df_cap _identifier_df _drop_generic_identifiers _relpath _abstains _should_absta\n2. tests/test_precommit_hook_contract.py:86  [defini"
+    },
+    {
+      "name": "symbol: definition + callers",
+      "passed": true,
+      "tool": "get_symbol_info",
+      "duration_ms": 19,
+      "missing": [],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "",
+      "excerpt": "🔍 **create_service_collection** — 1 defs, 0 callers, 22 callees\n\n📄 Definition: `D:/Project/MSCodeBase/src/core/di_container.py` line 177\n\n⬇️ **Calls:**\n   • `ServiceCollection` → D:/Project/MSCodeBase/src/core/di_container.py:193\n   • `ServiceCollection.add_singleton` → D:/Project/MSCodeBase/src/core/di_container.py:367\n   • `CodeParser` → D:/Project/MSCodeBase/src/core/indexing/parser.py:207\n   • `RemoteEmbedder` → D:/Project/MSCodeBase/src/providers/embedder/remote_embedder.py:211\n   • `ProjectRegistry` → D:/Project/MSCodeBase/src/core/multi_project_searcher.py:219\n   … показаны 5 из 34\n\n\n💡 "
+    },
+    {
+      "name": "impact: archive/one-off excluded (P2-2 live)",
+      "passed": true,
+      "tool": "impact_analysis",
+      "duration_ms": 17,
+      "missing": [],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "",
+      "excerpt": "✅ **Completed** (15ms)\n  • symbol:  create_service_collection\n  • depth:  2\n  • direct callers:  0\n  • transitive callers:  0\n  • direct callees:  22\n  • transitive callees:  12\n  • risk level:  high\n  • risk score:  50\n  • affected files: \n  -  D:/Project/MSCodeBase/install.py\n  -  D:/Project/MSCodeBase/src/core/artifact_paths.py\n  -  D:/Project/MSCodeBase/src/core/auto_doc_updater.py\n  -  D:/Project/MSCodeBase/src/core/di_container.py\n  -  D:/Project/MSCodeBase/src/core/error_handler.py\n  -  D:/Project/MSCodeBase/src/core/graph.py\n  -  D:/Project/MSCodeBase/src/core/indexing/database_lock.py"
+    },
+    {
+      "name": "grep: AST code scope",
+      "passed": true,
+      "tool": "grep_code",
+      "duration_ms": 1209,
+      "missing": [],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "",
+      "excerpt": "📂 Project: D:\\Project\\MSCodeBase\n🔍 grep_code: `class Searcher` — 1 matches (scope=code, 1039ms, files=549)\n\nsrc/core/search/engine.py:535: class Searcher(BM25Mixin, FTS5Mixin, ISearcher, AgenticSearchMixin):\nℹ️ 1 more match(es) inside comments/strings (scope=\"code\" skips them; scope=\"all\" shows them)."
+    },
+    {
+      "name": "context: bundled sections",
+      "passed": true,
+      "tool": "get_context",
+      "duration_ms": 205,
+      "missing": [],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "",
+      "excerpt": "✅ **Completed** (199ms)\n  • targets: \n  -  create_service_collection\n  • intent:  explain\n  • total targets:  1\n  • context: \n  • create_service_collection: \n    • sections: \n      - \n        • name:  symbols\n        • tokens:  464\n      - \n        • name:  source\n        • tokens:  472\n      - \n        • name:  git\n        • tokens:  115\n    • payload:  == SYMBOLS ==\n🔍 **create_service_collection** — 1 defs, 0 callers, 22 callees\n\n📄 Definition: `D:/Project/MSCodeBase/src/core/di_container.py` line 177\n\n⬇️ **Calls:**\n   • `ServiceCollection` → D:/Project/MSCodeBase/src/core/di_container.py:193"
+    },
+    {
+      "name": "plan: machine-readable query plan",
+      "passed": false,
+      "tool": "plan_search",
+      "duration_ms": 6,
+      "missing": [
+        "primary_query"
+      ],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "",
+      "excerpt": "{\n  \"primary\": \"where is the rerank flag\",\n  \"must_include\": [],\n  \"symbols\": [],\n  \"concepts\": [\n    \"search\"\n  ],\n  \"intent\": \"auto\",\n  \"suggested_queries\": [\n    \"where is the rerank flag\"\n  ]\n}"
+    },
+    {
+      "name": "git: log matches HEAD",
+      "passed": true,
+      "tool": "codebase",
+      "duration_ms": 1940,
+      "missing": [],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "",
+      "excerpt": "✅ **Completed** (1925ms)\n  • total commits in history:  61\n  • displayed:  10\n  • commits: \n  - \n    • hash:  680c4f87\n    • date:  1796407594\n    • message:  Merge pull request #162 from ManSio/fix/search-quality\n    • files_changed:  0\n    • author:  Mikhail\n  - \n    • hash:  5fadcf37\n    • date:  1796337777\n    • message:  Merge pull request #161 from ManSio/docs/diary-pr160\n    • files_changed:  0\n    • author:  Mikhail\n  - \n    • hash:  764e5122\n    • date:  1796406520\n    • message:  fix(search): keep code lookups visible and archive out of impact\n    • files_changed:  23\n    • author:  "
+    },
+    {
+      "name": "memory: project memory is readable",
+      "passed": true,
+      "tool": "intel_get_project_memory",
+      "duration_ms": 10469,
+      "missing": [],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "",
+      "excerpt": "🚨 **System Alerts**\n\n• **memory_stale:** Файлы изменились — память отмечена STALE; узлы будут перепроверены следующим VOR-проходом (cooldown 120s)\n    - reason: notify_change: docs/FACTS.md\n• **memory_stale:** Файлы изменились — память отмечена STALE; узлы будут перепроверены следующим VOR-проходом (cooldown 120s)\n    - reason: notify_change: experiments/bench_2026_11/runtime.py\n• **memory_stale:** Файлы изменились — память отмечена STALE; узлы будут перепроверены следующим VOR-проходом (cooldown 120s)\n    - reason: notify_change: src/mcp/error_results.py\n• **memory_stale:** Файлы изменились —"
+    },
+    {
+      "name": "read_live_file: exact range",
+      "passed": true,
+      "tool": "read_live_file",
+      "duration_ms": 24,
+      "missing": [],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "",
+      "excerpt": "{\n  \"status\": \"ok\",\n  \"path\": \"D:\\\\Project\\\\MSCodeBase\\\\src\\\\core\\\\search\\\\engine.py\",\n  \"source\": \"disk\",\n  \"encoding\": \"utf-8\",\n  \"total_lines\": 2656,\n  \"total_chars\": 114908,\n  \"content\": \"import asyncio\\n\\n# Shared executor for sync→async bridge (avoids per-call ThreadPoolExecutor + asyncio.run)\",\n  \"truncated\": true\n}"
+    },
+    {
+      "name": "read_live_file: path boundary is fail-closed",
+      "passed": false,
+      "tool": "read_live_file",
+      "duration_ms": 4,
+      "missing": [
+        "not allowed",
+        "запрещ",
+        "отказ"
+      ],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "any explicit refusal counts; content is a failure",
+      "excerpt": "{\n  \"status\": \"error\",\n  \"message\": \"Restricted read: path outside project root: C:\\\\Windows\\\\win.ini\"\n}"
+    },
+    {
+      "name": "graph: callers for a known symbol",
+      "passed": false,
+      "tool": "graph_query",
+      "duration_ms": 2,
+      "missing": [
+        "di_container"
+      ],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "",
+      "excerpt": "{\"ok\": false, \"error\": {\"code\": \"VALIDATION_FAILED\", \"message\": \"Unknown action 'callers'. This tool accepts only the documented actions; it does not guess.\", \"next_action\": \"Fix the arguments and retry.\", \"details\": {\"status\": \"error\", \"recoverable\": true, \"tool\": \"graph_query\", \"latency_ms\": 0, \"allowed_actions\": [\"query\", \"cypher\", \"related\", \"path\", \"flow\", \"drift\", \"verify\", \"isolation\"], \"next_step\": \"For callers/definitions use `get_symbol_info`; for impact use action='query' with query_type='impact'.\"}}}"
+    },
+    {
+      "name": "hidden tool: callable by name",
+      "passed": true,
+      "tool": "get_repo_map",
+      "duration_ms": 2,
+      "missing": [],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "",
+      "excerpt": "Error executing tool get_repo_map: 1 validation error for executeArguments\nproject_root\n  Field required [type=missing, input_value={'max_files': 20}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing"
+    },
+    {
+      "name": "discovery: hidden tool has a schema",
+      "passed": true,
+      "tool": "tool_help",
+      "duration_ms": 3,
+      "missing": [],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "",
+      "excerpt": "• get_repo_map (скрыт из tools/list; вызов по имени работает)\n\n{\n  \"name\": \"get_repo_map\",\n  \"inputSchema\": {\n    \"properties\": {\n      \"project_root\": {\n        \"title\": \"Project Root\",\n        \"type\": \"string\"\n      },\n      \"kwargs\": {\n        \"anyOf\": [\n          {\n            \"additionalProperties\": true,\n            \"type\": \"object\"\n          },\n          {\n            \"type\": \"null\"\n          }\n        ],\n        \"default\": null,\n        \"title\": \"Kwargs\"\n      }\n    },\n    \"required\": [\n      \"project_root\"\n    ],\n    \"title\": \"executeArguments\",\n    \"type\": \"object\"\n  }\n}"
+    },
+    {
+      "name": "errors: unknown tool is refused",
+      "passed": false,
+      "tool": "no_such_tool_xyz",
+      "duration_ms": 2,
+      "missing": [
+        "error",
+        "not found"
+      ],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "",
+      "excerpt": "Unknown tool: no_such_tool_xyz"
+    },
+    {
+      "name": "sandbox: index a fresh project",
+      "passed": true,
+      "tool": "codebase",
+      "duration_ms": 12,
+      "missing": [],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "2 files, isolated data dir",
+      "excerpt": "❌ Unknown index sub-action: '<DATA>/appdata\\local\\temp\\mscb-e2e-99q7h75g'. Available: status | progress | timeline | health | project_dir | notify"
+    },
+    {
+      "name": "sandbox: write-capable when it owns the lock",
+      "passed": true,
+      "tool": "get_health_report",
+      "duration_ms": 953,
+      "missing": [],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "",
+      "excerpt": "{\n  \"timestamp\": \"2026-12-05T13:23:42.707940\",\n  \"overall_health\": \"critical\",\n  \"issues\": [\n    {\n      \"component\": \"indexer\",\n      \"message\": \"Индекс пуст (нет чанков)\"\n    },\n    {\n      \"component\": \"indexer\",\n      \"message\": \"Индекс в неактивном состоянии: empty\"\n    }\n  ],\n  \"warnings\": [\n    {\n      \"component\": \"filesystem_sync\",\n      \"message\": \"Индекс пуст\"\n    }\n  ],\n  \"metrics\": {\n    \"total_chunks\": 0,\n    \"unique_files\": 0,\n    \"indexer_status\": \"empty\",\n    \"write_capable\": true,\n    \"latest_log_file\": \"mcp_global.log\",\n    \"latest_log_errors\": 0,\n    \"latest_log_warnings\": "
+    },
+    {
+      "name": "sandbox: indexed code is searchable",
+      "passed": false,
+      "tool": "search_code",
+      "duration_ms": 1070,
+      "missing": [
+        "app.py"
+      ],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "",
+      "excerpt": "{\"ok\": false, \"error\": {\"code\": \"INDEX_NOT_READY\", \"message\": \"Index is not ready\", \"next_action\": \"Index is empty or building. Call intel_trigger_reindex(mode='incremental') and poll intel_get_job_status until 'completed'.\", \"details\": {\"status\": \"warning\", \"recoverable\": true, \"tool\": \"search_code\", \"detail\": \"Index is empty for <DATA>/AppData\\\\Local\\\\Temp\\\\mscb-e2e-99q7h75g and no indexing was started. Run codebase(action='index', path='project_dir').\", \"latency_ms\": 1067}}}"
+    },
+    {
+      "name": "sandbox: notify_change makes new code searchable",
+      "passed": true,
+      "tool": "search_code",
+      "duration_ms": 64,
+      "missing": [],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "",
+      "excerpt": "📂 Project: <DATA>/AppData\\Local\\Temp\\mscb-e2e-99q7h75g\n🔍 **Search:** `mode=fast` — **2** results (31ms, mode=fast)\n\n1. 📄 **src/app.py** (line 4, root)\n```\nFILE: src/app.py\nSYMBOLS: hello goodbye_marker\nDOC: \n// Scope: function | function_definition | app\ndef goodbye_marker():\r\n    return 'goodbye-marker'\n```\n\n2. 📄 **src/app.py** (line 1, root)\n```\nFILE: src/app.py\nSYMBOLS: hello goodbye_marker\nDOC: \n// Scope: function | function_definition | app\ndef hello():\r\n    return 'hello-world'\n```\n\n💡 **next_step:** для графа вызовов символа используйте `get_symbol_info`; для оценки влияния — `im"
+    },
+    {
+      "name": "sandbox: deleted file is no longer served",
+      "passed": true,
+      "tool": "search_code",
+      "duration_ms": 1053,
+      "missing": [],
+      "forbidden_hits": [],
+      "error": "",
+      "note": "",
+      "excerpt": "{\"ok\": false, \"error\": {\"code\": \"INDEX_NOT_READY\", \"message\": \"Index is not ready\", \"next_action\": \"Index is empty or building. Call intel_trigger_reindex(mode='incremental') and poll intel_get_job_status until 'completed'.\", \"details\": {\"status\": \"warning\", \"recoverable\": true, \"tool\": \"search_code\", \"detail\": \"Index is empty for <DATA>/AppData\\\\Local\\\\Temp\\\\mscb-e2e-99q7h75g and no indexing was started. Run codebase(action='index', path='project_dir').\", \"latency_ms\": 1049}}}"
+    }
+  ]
+}

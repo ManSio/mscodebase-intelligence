@@ -707,7 +707,19 @@ def _read_head_sha() -> str:
 
 
 def _ledger_cache_path() -> Path:
-    return ROOT / ".mscodebase" / "contradiction_ledger.json"
+    """Cache outside the indexed project (F5 class, 2026-12-05).
+
+    Server startup runs this for *every* workspace; writing
+    ``<project>/.mscodebase`` into a foreign clone is a mutation nobody asked
+    for. The data root is the owner's artifact area; home is a safe fallback
+    when the package is not importable (standalone CLI).
+    """
+    try:
+        from src.core.artifact_paths import get_project_dir
+
+        return get_project_dir(ROOT) / "contradiction_ledger.json"
+    except Exception:  # noqa: BLE001 — CLI without the package on sys.path
+        return Path.home() / ".mscodebase" / "contradiction_ledger.json"
 
 
 def _ledger_cache_key() -> dict:
@@ -742,6 +754,19 @@ def run_contradiction_ledger(project_root: Optional[Path] = None) -> dict:
         # Обновляем DIARY для нового ROOT
         global DIARY
         DIARY = ROOT / "AGENT_DIARY.md"
+
+    # Only MSCodeBase workspaces have a diary. Running the verifier on a foreign
+    # project used to mkdir <project>/.mscodebase for a cache it could not use.
+    if not DIARY.is_file():
+        return {
+            "ok": True,
+            "skipped": "no AGENT_DIARY.md in this workspace",
+            "discrepancies": 0,
+            "claims": 0,
+            "commits": 0,
+            "git_unavailable": False,
+            "details": [],
+        }
 
     cache_path = _ledger_cache_path()
     try:

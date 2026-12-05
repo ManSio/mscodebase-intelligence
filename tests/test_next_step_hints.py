@@ -61,21 +61,21 @@ class TestSearchCodeNextStep:
         with (
             patch.object(SearchCodeTool, "resolve_searcher", return_value=mock_searcher),
             patch.object(SearchCodeTool, "_project_header", return_value=""),
-            patch("src.mcp.tools.search_tools._grep_fallback", return_value=None),
         ):
             out = await tool.execute(query="__no_such_symbol_xyz__", mode="fast")
 
         assert "next_step" in out
         assert "graph_query" in out, f"empty-path должен предлагать graph_query:\n{out}"
+        assert "Grep fallback" not in out, f"пустой результат подменён сканом:\n{out}"
 
 
 class TestSearchCodeDeepNotClobbered:
-    """Багрегрессия 2026-08-18: mode=deep/auto возвращали grep-fallback.
+    """Багрегрессия 2026-08-18 + аудит 2026-12-05: deep-результат не подменяется.
 
-    В SearchCodeTool.execute results_count ставился только в ветке fast/quality.
-    str-режимы (deep/context/ask/auto) оставляли results_count=0 → универсальный
-    grep-fallback подменял реальный семантический результат на grep.
-    Фикс: grep-fallback только для dict-режимов (isinstance(raw, dict)).
+    Раньше str-режимы (deep/context/ask/auto) оставляли results_count=0 →
+    grep-fallback подменял семантический результат. Сейчас fallback удалён из
+    search_tools целиком; grep_fallback живёт в core и вызывается только
+    intel_analyze_incident. Здесь проверяется, что deep-ответ доходит нетронутым.
     """
 
     async def test_deep_mode_keeps_semantic_result(self, services):
@@ -87,11 +87,10 @@ class TestSearchCodeDeepNotClobbered:
         with (
             patch.object(SearchCodeTool, "resolve_searcher", return_value=mock_searcher),
             patch.object(SearchCodeTool, "_project_header", return_value=""),
-            patch("src.mcp.tools.search_tools._grep_fallback", return_value="GREP-CLOBBER"),
         ):
             out = await tool.execute(query="hybrid search", mode="deep")
 
-        assert "GREP-CLOBBER" not in out, f"реальный deep-результат подменён grep:\n{out}"
+        assert "Grep fallback" not in out, f"реальный deep-результат подменён grep:\n{out}"
         assert "agentic deep search" in out, f"deep-результат потерян:\n{out}"
 
 

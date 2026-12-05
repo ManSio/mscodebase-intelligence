@@ -260,13 +260,30 @@ class ScanChangesTool(MCPTool):
             parser,
             embedder,
         )
+        already_running = False
+        if task_id is None:
+            # Dedup by name: the first scan is still queued/running. Returning
+            # "started" with task_id=None left the agent unable to poll it.
+            task_id = task_queue.pending_id("scan_changes")
+            already_running = task_id is not None
+        if task_id is None:
+            return {
+                "status": "error",
+                "message": _(
+                    "scan_changes could not be queued and no running task was "
+                    "found. Retry once; if it repeats, call get_logs."
+                ),
+            }
 
         return {
             "status": "ok",
             "task_id": task_id,
+            "already_running": already_running,
             "project": target_path.name,
             "message": _(
-                "✅ Background scan started. Task ID: {task_id}",
+                "✅ Background scan started. Task ID: {task_id}"
+                if not already_running
+                else "⏳ scan_changes is already running. Task ID: {task_id}",
                 task_id=task_id,
             ),
             "check_status_via": "get_task_status",

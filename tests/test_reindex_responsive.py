@@ -61,6 +61,9 @@ class _SlowDocUpdater:
 
 
 async def test_reindex_autodoc_does_not_block_event_loop(project, monkeypatch):
+    # Implicit doc updates are opt-in now: indexing a foreign project must not
+    # write docs/generated into it (F5, 2026-12-05).
+    monkeypatch.setenv("MSCODEBASE_AUTODOC", "1")
     layer = ProjectIntelligenceLayer(project, _FakeIndexer(), None, None)  # type: ignore[arg-type]
     monkeypatch.setattr(
         "src.core.auto_doc_updater.AutoDocUpdater", _SlowDocUpdater
@@ -96,6 +99,35 @@ async def test_reindex_autodoc_does_not_block_event_loop(project, monkeypatch):
     assert max_gap < 0.3, (
         f"event loop замер на {max_gap:.2f}s — sync-блокировка в main loop"
     )
+
+
+async def test_reindex_skips_autodoc_without_optin(project, monkeypatch):
+    """F5: implicit doc update must not touch a foreign project."""
+    monkeypatch.delenv("MSCODEBASE_AUTODOC", raising=False)
+    built: list = []
+
+    class _BoomUpdater:
+        def __init__(self, *args, **kwargs):
+            built.append(1)
+
+        def update_all(self, project_root: str) -> str:
+            raise AssertionError("autodoc must not run without opt-in")
+
+    monkeypatch.setattr(
+        "src.core.auto_doc_updater.AutoDocUpdater", _BoomUpdater
+    )
+
+    layer = ProjectIntelligenceLayer(project, _FakeIndexer(), None, None)  # type: ignore[arg-type]
+    job_id = await layer.trigger_async_reindex()
+    job = None
+    for _ in range(80):
+        job = job_manager.get_job(job_id)
+        if job and job.status in ("completed", "failed"):
+            break
+        await asyncio.sleep(0.05)
+
+    assert job is not None and job.status == "completed", getattr(job, "status", None)
+    assert built == [], "AutoDocUpdater was constructed/written without opt-in"
 
 
 def test_search_fast_fail_during_reindex():

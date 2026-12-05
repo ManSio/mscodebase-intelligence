@@ -122,6 +122,7 @@ dense-пути и LSP.
 | `MSCODEBASE_ISOLATION_GATE` | `advisory` | `advisory` / `block` / `off` для изоляции графа |
 | `MSCODEBASE_GATE_LOG` | `%TEMP%/opencode/mscodebase_gate.log` | Путь лога плагина |
 | `MSCODEBASE_PY` | `<repo>/venv/Scripts/python.exe` | Интерпретатор, который вызывает плагин |
+| `MSCODEBASE_AUTODOC` | по маркеру | Неявное обновление доков после реиндекса: `1` вкл., `0` выкл.; по умолчанию только проекты с `__mscodebase_ext__.marker` |
 | `MSCODEBASE_AUTODOC_LEDGERS` | выкл. | Разрешить AutoDocUpdater переписывать реестры, принадлежащие агенту |
 | `MSCB_PRECOMMIT_FAST` / `MSCB_PRECOMMIT_GATE_TIMEOUT` | — / `900` | Ускорение pre-commit и бюджет |
 

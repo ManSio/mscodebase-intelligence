@@ -5,6 +5,37 @@
 
 ---
 
+## 2026-12-05 — e2e-аудит: исправлено, остаточные риски — 🟡
+
+Исправлены F1 (пустой graph при hash-skip), F2 (очередь не стартовала,
+`scan_changes` вечно queued; неверный совет восстановления), F1b
+(`bootstrap_pipeline` висел 600 с), F3 (grep-fallback на каждый нулевой
+результат), F5 (запись `docs/generated` и `.mscodebase` в чужой проект), F6
+(`callers`, `primary`), утечка ref-count в `embedder_lease`. Детали и сырьё:
+`experiments/e2e-audit-2026-12-05/REPORT.md`, ADR-0009.
+
+Открытые остатки (не блокеры релиза):
+- Таймаут задачи (`scan_changes` и др.) освобождает клиента, но поток не
+  убивается: работа может завершиться уже после статуса `failed`. Нужен
+  cooperative cancel или отдельный процесс для тяжёлых сканов.
+- `bootstrap_pipeline` по явному вызову исполняет pytest-код проекта;
+  для чужого/недоверенного корпуса это исполнение кода. Политика opt-in для
+  foreign bootstrap не введена.
+- `investigate` на естественно-языковой вопрос «почему…» может вернуть
+  `caveat` с соседними файлами вместо причины (замер 2026-12-05: вопрос про
+  `symbol_index_count` → `error_results.py`, не `indexer.py`). Он не выдаёт это
+  за ответ, но для точной причины нужен identifier-поиск + чтение файла.
+- JS/TS `const x = (...) => ...` не попадает в symbol-слой (FTS его находит).
+  Проверено на `got`: `getMessageSignature` есть в `documentation/examples`,
+  `search_code` находит, `get_symbol_info` — нет.
+- `core`-профиль скрывает 56 инструментов из `tools/list` (они вызываемы по
+  имени и видны в `tool_help`); это осознанный дизайн, но MCP-хост без
+  `tool_help` их не обнаружит.
+- Индекс чанков по умолчанию лежит в `<project>/.mscodebase/chunks.db`
+  (owner-approved); для read-only корпуса нужен `MSCODEBASE_CHUNKS_DB`,
+  иначе чужой проект получает каталог индекса.
+
+---
 ## 2026-12-03 - Аудит MCP: 24 клетки, 9 красных тестов, 8 фиксов
 
 - **Что проверили:** инструменты `mscodebase-intelligence` рантаймом (настоящий MCP-клиент,
@@ -203,5 +234,40 @@ runner» не объясняет двух прогонов с точностью
 Сделано: `--durations=15` в `scripts/verify_clean_state.sh` (следующее повторение
 назовёт тест) и `timeout-minutes: 15 → 25` — иначе 13m31s при медленном раннере
 превращается в красный `main` без падения теста.
+
+---
+
+## 2026-12-05 — ревью/red-team фикс-сета: 2 закрыто, остальное в отдельные PR
+
+**Закрыто в этом дереве:**
+- **P-107 (рецидив F5):** read-пути `get_symbol_chunk/get_file_head/get_chunk_near_line/
+  all_records` вызывали `_ensure_conn()` без `is_file()` и создавали `.mscodebase/chunks.db`
+  в чужом проекте; `MSCODEBASE_CHUNKS_DB` обходил system-root guard. Guard: 10 read-методов
+  в `test_chunk_store_readonly.py`, мутация краснеет.
+- **P-108:** `finally` таймаута обнулял `task.args/kwargs`, а late-поток executora
+  читал живые поля → задача выполнялась с пустыми аргументами; `submit_sync` вне
+  event loop оставлял её в `queued`. Guard: снапшок по значению + отказ без loop.
+
+**Закрыто в раундах 2–3:**
+- Убран двойной exact-boost (×10000); идемпотентность в `_boost_exact_name_matches`.
+- `trigger_async_reindex` считает активными `pending/queued/running`; инцидентный
+  grep подавлен и на здоровом dense-индексе; `timeout_sec=0` не подменяется.
+- Общий `_reindex_trigger_lock` на обе ветви `trigger_reindex` и на
+  `intel_reset_index` (иначе инкремент во время очистки full и reset под живым
+  джобом стирали таблицу). System-root guard распространён на
+  `MSCODEBASE_DATA_DIR`/`BASE_INDEX_DIR`. Guard: 3 новых теста.
+
+**Открыто (вне скоупа этого PR, по матрице red-team 104 клетки):**
+- Точность: qualified vs bare в graph-stage, Unicode-NFD, версии чанков/графа,
+  JS `const x = (…) => …`, дубли spelling в hydrate-пути (`engine.py:2256-2263,2312-2346`).
+- Запись: `get_project_dir` делает `shutil.move` из чужого `.codebase/graph.db`;
+  `MSCODEBASE_AUTODOC=1` — процессный флаг на все окна (`auto_doc_updater.py:57-64`).
+- Concurrency: dedup в `submit()` без лока; unbounded `Queue`; cooperative cancel
+  не реализован. (`timeout_sec=0` больше НЕ подменяется на 300 с — закрыто в
+  этом PR, `test_explicit_zero_timeout_is_not_replaced_by_default`.)
+- Индекс: пост-условие не ловит `get_symbol_count() == -1`, парсер без `_ast_symbols`,
+  `save_symbol_index() == False`; `get_symbol_info/graph_query` не имеют гварда на reindex.
+- Воспроизведение requires live multi-window/proxy прогон: симлинки/junction, ENOSPC,
+  дочерние llama-процессы, CRASH между parse и save. Помечено `⏳ untested`, не ✅.
 
 ---

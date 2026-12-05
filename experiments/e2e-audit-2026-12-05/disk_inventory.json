@@ -1,0 +1,3007 @@
+[
+ {
+  "path": "D:\\Project\\456789",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 1244,
+  "py": 12,
+  "js": 903,
+  "rs": 1
+ },
+ {
+  "path": "D:\\Project\\_audit-mscodebase\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "requirements.txt"
+  ],
+  "files": 2069,
+  "py": 736,
+  "js": 2,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_audit-mscodebase\\run_bounded",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "requirements.txt"
+  ],
+  "files": 2069,
+  "py": 736,
+  "js": 2,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_forks\\_clew_baseline",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 239,
+  "py": 0,
+  "js": 113,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_forks\\_clew_check\\cleanstate",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 239,
+  "py": 0,
+  "js": 114,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_forks\\_clew_check\\corpus\\chalk",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 29,
+  "py": 0,
+  "js": 14,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_forks\\_clew_check\\corpus\\execa",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 664,
+  "py": 0,
+  "js": 617,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_forks\\_clew_check\\corpus\\got",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 132,
+  "py": 0,
+  "js": 90,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_forks\\_clew_check\\corpus\\ora",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 20,
+  "py": 0,
+  "js": 7,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_forks\\_clew_check\\corpus\\slugify",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 13,
+  "py": 0,
+  "js": 4,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_forks\\_clew_check\\corpus\\yocto-queue",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 13,
+  "py": 0,
+  "js": 4,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_forks\\_clew_check\\variant",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 240,
+  "py": 0,
+  "js": 114,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_forks\\readme-clew-2",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 239,
+  "py": 0,
+  "js": 114,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_forks\\torrent",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "go.mod"
+  ],
+  "files": 110,
+  "py": 0,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_forks\\torrent-v1232-old",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "go.mod"
+  ],
+  "files": 109,
+  "py": 0,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_lab\\af-pilot-httpbin",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "setup.py"
+  ],
+  "files": 40,
+  "py": 8,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_lab\\af-pilot-t1",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 155,
+  "py": 41,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_lab\\af-pilot-t1-e32",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 140,
+  "py": 38,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_lab\\af-pilot-t2-e32",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 197,
+  "py": 47,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_lab\\af-pilot-t3-e32",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 136,
+  "py": 38,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_reference_repos\\_audit_dcr",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "requirements.txt"
+  ],
+  "files": 60,
+  "py": 26,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_reference_repos\\crystals_1a65c22",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 170,
+  "py": 64,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_reference_repos\\crystals_d557917",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 170,
+  "py": 64,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_reference_repos\\earlgreyhot1701D__readme-clew-2__HEAD-7d2c0e0",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 238,
+  "py": 0,
+  "js": 113,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_reference_repos\\earlgreyhot1701D__readme-clew-2__LFverify",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 238,
+  "py": 0,
+  "js": 113,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_reference_repos\\marcoporcellato__matryca-plumber__main-05f9581",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "setup.py"
+  ],
+  "files": 960,
+  "py": 522,
+  "js": 32,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_reference_repos\\mrorigo__the-citadel__main-cc1b996",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 133,
+  "py": 0,
+  "js": 89,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_reference_repos\\vdaubry__bottega__main-7e5137f\\reference",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 710,
+  "py": 0,
+  "js": 587,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_reference_repos\\xerj-org__xerj__main-42f4798\\benchmarks\\decide-model",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "Cargo.toml"
+  ],
+  "files": 21,
+  "py": 1,
+  "js": 0,
+  "rs": 8
+ },
+ {
+  "path": "D:\\Project\\_reference_repos\\xerj-org__xerj__main-42f4798\\docs\\examples\\ast-vuln-graph",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "requirements.txt"
+  ],
+  "files": 15,
+  "py": 10,
+  "js": 0,
+  "rs": 1
+ },
+ {
+  "path": "D:\\Project\\_reference_repos\\xerj-org__xerj__main-42f4798\\dsh",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 3,
+  "py": 0,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_reference_repos\\xerj-org__xerj__main-42f4798\\engine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "Cargo.toml"
+  ],
+  "files": 1055,
+  "py": 2,
+  "js": 0,
+  "rs": 611
+ },
+ {
+  "path": "D:\\Project\\_reptclip-sim\\lsp",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 4,
+  "py": 0,
+  "js": 2,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_reptclip-sim\\repo",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 102,
+  "py": 0,
+  "js": 83,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\_tools\\android-sdk\\build-tools\\34.0.0\\renderscript\\clang-include",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "CMakeLists.txt"
+  ],
+  "files": 88,
+  "py": 0,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\AgentFactory",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 1116,
+  "py": 443,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\bench-B",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "requirements.txt"
+  ],
+  "files": 833,
+  "py": 500,
+  "js": 1,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\bench-ext\\click",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 179,
+  "py": 91,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\bench-ext\\click-B",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 164,
+  "py": 76,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\bench-ext\\req-B",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "setup.py"
+  ],
+  "files": 133,
+  "py": 36,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\bench-ext\\requests",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "setup.py"
+  ],
+  "files": 130,
+  "py": 37,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\bench-ext\\sa-B",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "setup.py"
+  ],
+  "files": 708,
+  "py": 672,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\bench-ext\\sqlalchemy",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "setup.py"
+  ],
+  "files": 713,
+  "py": 678,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\bench-main",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "requirements.txt"
+  ],
+  "files": 2696,
+  "py": 940,
+  "js": 4,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\bench-p4",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "requirements.txt"
+  ],
+  "files": 2690,
+  "py": 936,
+  "js": 4,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\bench_projects\\black",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 473,
+  "py": 336,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\bench_projects\\headroom",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "Cargo.toml"
+  ],
+  "files": 1893,
+  "py": 1120,
+  "js": 110,
+  "rs": 188
+ },
+ {
+  "path": "D:\\Project\\bench_projects\\httpbin",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "setup.py"
+  ],
+  "files": 40,
+  "py": 8,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\Bot_snow",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "requirements.txt"
+  ],
+  "files": 39,
+  "py": 22,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\codebase-memory-mcp-main\\graph-ui",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 61,
+  "py": 0,
+  "js": 54,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\codebase-memory-mcp-main\\pkg\\go",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "go.mod"
+  ],
+  "files": 8,
+  "py": 0,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\codebase-memory-mcp-main\\pkg\\npm",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 7,
+  "py": 0,
+  "js": 5,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\codebase-memory-mcp-main\\pkg\\pypi",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 7,
+  "py": 4,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\codebase-memory-mcp-main\\tools\\tree-sitter-arkts",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 18,
+  "py": 0,
+  "js": 2,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\codebase-memory-mcp-main\\tools\\tree-sitter-form",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 12,
+  "py": 0,
+  "js": 1,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\codebase-memory-mcp-main\\tools\\tree-sitter-magma",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 11,
+  "py": 0,
+  "js": 1,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\commit-",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 30,
+  "py": 12,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\DEV.to",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "requirements.txt"
+  ],
+  "files": 52,
+  "py": 37,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\devbase",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 43886,
+  "py": 91,
+  "js": 3,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\engraphis",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "package.json",
+   "setup.py",
+   "requirements.txt"
+  ],
+  "files": 2143,
+  "py": 1079,
+  "js": 43,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\gemma_agent",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "requirements.txt"
+  ],
+  "files": 1603,
+  "py": 1102,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\infrawise",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 230,
+  "py": 3,
+  "js": 97,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\magic-master",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "dotnet"
+  ],
+  "files": 4815,
+  "py": 0,
+  "js": 100,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\MSCodeBase",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "requirements.txt"
+  ],
+  "files": 3789,
+  "py": 1152,
+  "js": 5,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-001f7d3a41_write_tools-20261021T011348Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-001f7d3a41_write_tools-20261021T011348Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-001f7d3a41_write_tools-20261021T161233Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-001f7d3a41_write_tools-20261021T161233Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-001f7d3a41_write_tools_noop-20261020T212704Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-001f7d3a41_write_tools_noop-20261020T212704Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-01d1cce11d_codebase_tool-20261021T011844Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-01d1cce11d_codebase_tool-20261021T011844Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-01d1cce11d_codebase_tool_block-20261020T215002Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-01d1cce11d_codebase_tool_block-20261020T215002Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-05809e70a8_process_titles-20261020T202852Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 419,
+  "py": 400,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-05809e70a8_process_titles-20261020T202852Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 419,
+  "py": 400,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-11c88afca6_bootstrap_entities-20261021T012233Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 369,
+  "py": 350,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-11c88afca6_bootstrap_entities-20261021T012233Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 369,
+  "py": 350,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-11c88afca6_bootstrap_entities-20261021T161341Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 369,
+  "py": 350,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-11c88afca6_bootstrap_entities-20261021T161341Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 369,
+  "py": 350,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-11c88afca6_bootstrap_entities_noop-20261020T212735Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 369,
+  "py": 350,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-11c88afca6_bootstrap_entities_noop-20261020T212735Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 369,
+  "py": 350,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-17e65663b7_health-20261020T204257Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 355,
+  "py": 336,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-17e65663b7_health-20261020T204257Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 355,
+  "py": 336,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-17e65663b7_health-20261020T210053Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 355,
+  "py": 336,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-17e65663b7_health-20261020T210053Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 355,
+  "py": 336,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-17e65663b7_health_block-20261020T220507Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 355,
+  "py": 336,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-17e65663b7_health_block-20261020T220507Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 355,
+  "py": 336,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-32f1166290_index_project_runner-20261021T011915Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 356,
+  "py": 337,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-32f1166290_index_project_runner-20261021T011915Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 356,
+  "py": 337,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-32f1166290_index_project_runner_noop-20261020T212757Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 356,
+  "py": 337,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-32f1166290_index_project_runner_noop-20261020T212757Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 356,
+  "py": 337,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-6e63f85ac3_cypher_executor-20261021T012114Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-6e63f85ac3_cypher_executor-20261021T012114Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-6e63f85ac3_cypher_executor_block-20261020T220526Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-6e63f85ac3_cypher_executor_block-20261020T220526Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-8a05b599f6_verify_on_read-20261021T012315Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 364,
+  "py": 345,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-8a05b599f6_verify_on_read-20261021T012315Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 364,
+  "py": 345,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-8a05b599f6_verify_on_read_noop-20261020T212824Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 364,
+  "py": 345,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-8a05b599f6_verify_on_read_noop-20261020T212824Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 364,
+  "py": 345,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-9b66fbed2a_parser-20261021T012411Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-9b66fbed2a_parser-20261021T012411Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-9b66fbed2a_parser_block-20261020T220543Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-9b66fbed2a_parser_block-20261020T220543Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-a7c221f88d_parser-20261021T012530Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-a7c221f88d_parser-20261021T012530Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-a7c221f88d_parser_noop-20261020T212859Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-a7c221f88d_parser_noop-20261020T212859Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-c4c9296fdc_file_guard-20261020T204714Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 420,
+  "py": 401,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-c4c9296fdc_file_guard-20261020T204714Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 420,
+  "py": 401,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-c4c9296fdc_file_guard-20261021T161457Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 420,
+  "py": 401,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-c4c9296fdc_file_guard-20261021T161457Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 420,
+  "py": 401,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-c4c9296fdc_file_guard_block-20261020T220559Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 419,
+  "py": 400,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-c4c9296fdc_file_guard_block-20261020T220559Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 419,
+  "py": 400,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-e7dc645652_project_resolution-20261021T012853Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-e7dc645652_project_resolution-20261021T012853Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-e7dc645652_project_resolution_noop-20261020T212921Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-e7dc645652_project_resolution_noop-20261020T212921Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-ed0f88004b_context_tool-20261021T013853Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 360,
+  "py": 341,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-ed0f88004b_context_tool-20261021T013853Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 360,
+  "py": 341,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-ed0f88004b_context_tool_block-20261020T220616Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\A-ed0f88004b_context_tool_block-20261020T220616Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-001f7d3a41_write_tools-20261021T001050Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-001f7d3a41_write_tools-20261021T001050Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-001f7d3a41_write_tools-20261021T005855Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-001f7d3a41_write_tools-20261021T005855Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-001f7d3a41_write_tools-20261021T010813Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-001f7d3a41_write_tools-20261021T010813Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-001f7d3a41_write_tools-20261021T160125Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-001f7d3a41_write_tools-20261021T160125Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-001f7d3a41_write_tools_noop-20261020T212943Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-001f7d3a41_write_tools_noop-20261020T212943Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-001f7d3a41_write_tools_noop-20261020T214334Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-001f7d3a41_write_tools_noop-20261020T214334Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-01d1cce11d_codebase_tool-20261021T001548Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-01d1cce11d_codebase_tool-20261021T001548Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-01d1cce11d_codebase_tool-20261021T010146Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-01d1cce11d_codebase_tool-20261021T010146Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-01d1cce11d_codebase_tool-20261021T011035Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-01d1cce11d_codebase_tool-20261021T011035Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-01d1cce11d_codebase_tool_block-20261020T220634Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-01d1cce11d_codebase_tool_block-20261020T220634Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 352,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-01d1cce11d_codebase_tool_block-20261020T224142Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-01d1cce11d_codebase_tool_block-20261020T224142Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 352,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-11c88afca6_bootstrap_entities-20261021T001826Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 369,
+  "py": 350,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-11c88afca6_bootstrap_entities-20261021T001826Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 369,
+  "py": 350,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-11c88afca6_bootstrap_entities-20261021T160542Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 369,
+  "py": 350,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-11c88afca6_bootstrap_entities-20261021T160542Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 369,
+  "py": 350,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-11c88afca6_bootstrap_entities_noop-20261020T213048Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 369,
+  "py": 350,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-11c88afca6_bootstrap_entities_noop-20261020T213048Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 369,
+  "py": 350,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-17e65663b7_health-20261020T204655Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 355,
+  "py": 336,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-17e65663b7_health-20261020T204655Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 355,
+  "py": 336,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-17e65663b7_health-20261020T205033Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 355,
+  "py": 336,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-17e65663b7_health-20261020T205033Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 355,
+  "py": 336,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-17e65663b7_health-20261020T205705Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 355,
+  "py": 336,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-17e65663b7_health-20261020T205705Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 355,
+  "py": 336,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-17e65663b7_health-20261021T002127Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 355,
+  "py": 336,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-17e65663b7_health-20261021T002127Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 355,
+  "py": 336,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-17e65663b7_health-20261021T155233Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 355,
+  "py": 336,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-17e65663b7_health-20261021T155233Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 355,
+  "py": 336,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-17e65663b7_health_block-20261020T222012Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 355,
+  "py": 336,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-17e65663b7_health_block-20261020T222012Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 356,
+  "py": 336,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-17e65663b7_health_block-20261020T225956Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 355,
+  "py": 336,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-17e65663b7_health_block-20261020T225956Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 356,
+  "py": 336,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-17e65663b7_health_block-20261020T233325Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 355,
+  "py": 336,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-17e65663b7_health_block-20261020T233325Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 355,
+  "py": 336,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-32f1166290_index_project_runner-20261021T002345Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 356,
+  "py": 337,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-32f1166290_index_project_runner-20261021T002345Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 356,
+  "py": 337,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-32f1166290_index_project_runner_noop-20261020T213227Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 356,
+  "py": 337,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-32f1166290_index_project_runner_noop-20261020T213227Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 356,
+  "py": 337,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-32f1166290_index_project_runner_noop-20261020T214534Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 356,
+  "py": 337,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-32f1166290_index_project_runner_noop-20261020T214534Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 356,
+  "py": 337,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-6e63f85ac3_cypher_executor-20261021T003045Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-6e63f85ac3_cypher_executor-20261021T003045Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-6e63f85ac3_cypher_executor_block-20261020T222925Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-6e63f85ac3_cypher_executor_block-20261020T222925Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 360,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-6e63f85ac3_cypher_executor_block-20261020T231755Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-6e63f85ac3_cypher_executor_block-20261020T231755Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-8a05b599f6_verify_on_read-20261021T003710Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 364,
+  "py": 345,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-8a05b599f6_verify_on_read-20261021T003710Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 364,
+  "py": 345,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-8a05b599f6_verify_on_read-20261021T010303Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 364,
+  "py": 345,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-8a05b599f6_verify_on_read-20261021T010303Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 364,
+  "py": 345,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-8a05b599f6_verify_on_read_noop-20261020T213347Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 364,
+  "py": 345,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-8a05b599f6_verify_on_read_noop-20261020T213347Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 364,
+  "py": 345,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-8a05b599f6_verify_on_read_noop-20261020T214700Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 364,
+  "py": 345,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-8a05b599f6_verify_on_read_noop-20261020T214700Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 364,
+  "py": 345,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-9b66fbed2a_parser-20261021T003921Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-9b66fbed2a_parser-20261021T003921Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-9b66fbed2a_parser_block-20261020T232348Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-9b66fbed2a_parser_block-20261020T232348Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 360,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-9b66fbed2a_parser_block-20261020T234008Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-9b66fbed2a_parser_block-20261020T234008Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 363,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-a7c221f88d_parser-20261021T004219Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-a7c221f88d_parser-20261021T004219Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-a7c221f88d_parser_noop-20261020T213549Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-a7c221f88d_parser_noop-20261020T213549Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-c4c9296fdc_file_guard-20261020T204830Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 420,
+  "py": 401,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-c4c9296fdc_file_guard-20261020T204830Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 420,
+  "py": 401,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-c4c9296fdc_file_guard-20261020T205221Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 420,
+  "py": 401,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-c4c9296fdc_file_guard-20261020T205221Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 420,
+  "py": 401,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-c4c9296fdc_file_guard-20261020T205437Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 420,
+  "py": 401,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-c4c9296fdc_file_guard-20261020T205437Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 420,
+  "py": 401,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-c4c9296fdc_file_guard-20261021T004806Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 420,
+  "py": 401,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-c4c9296fdc_file_guard-20261021T004806Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 420,
+  "py": 401,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-c4c9296fdc_file_guard-20261021T160936Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 420,
+  "py": 401,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-c4c9296fdc_file_guard-20261021T160936Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 420,
+  "py": 401,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-e7dc645652_project_resolution-20261021T005213Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-e7dc645652_project_resolution-20261021T005213Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-e7dc645652_project_resolution-20261021T010509Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-e7dc645652_project_resolution-20261021T010509Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-e7dc645652_project_resolution-20261021T011210Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-e7dc645652_project_resolution-20261021T011210Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-e7dc645652_project_resolution_noop-20261020T213751Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-e7dc645652_project_resolution_noop-20261020T213751Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-e7dc645652_project_resolution_noop-20261020T214839Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-e7dc645652_project_resolution_noop-20261020T214839Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 351,
+  "py": 332,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-ed0f88004b_context_tool-20261021T005350Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 360,
+  "py": 341,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-ed0f88004b_context_tool-20261021T005350Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 360,
+  "py": 341,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-ed0f88004b_context_tool_block-20261020T235508Z\\pristine",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 359,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\mscodebase-microtask-runs\\C-ed0f88004b_context_tool_block-20261020T235508Z\\worktree",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 363,
+  "py": 340,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\MSPortfolio",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 1767,
+  "py": 5,
+  "js": 161,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\OpenCodeClient\\opencode-mobile",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json",
+   "Gemfile"
+  ],
+  "files": 488,
+  "py": 11,
+  "js": 139,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\OpenWorkProof",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 325,
+  "py": 131,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\readme-clew-2",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 4038,
+  "py": 308,
+  "js": 328,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\reptclip-vscode",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 271,
+  "py": 5,
+  "js": 111,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\showcase-plan\\OpenWorkProof",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 332,
+  "py": 132,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\Stanford-Town-AI-Project-repo",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "requirements.txt"
+  ],
+  "files": 63473,
+  "py": 9,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\Test\\hyperlambda-eval\\lib-embed",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "dotnet"
+  ],
+  "files": 335,
+  "py": 0,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\Test\\OpenTTD",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "CMakeLists.txt"
+  ],
+  "files": 1906,
+  "py": 6,
+  "js": 1,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\Test\\tv_sdb\\tb\\tizenbrew-app\\TizenBrew\\tizenbrew-ui",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 45,
+  "py": 0,
+  "js": 15,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\The Snowman Doo",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 28,
+  "py": 0,
+  "js": 18,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\TorrServer-master\\experiments\\tv-2026-10-25-xiaomi-moeu1\\tvprobe",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "build.gradle"
+  ],
+  "files": 27,
+  "py": 0,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\TorrServer-master\\server",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "go.mod"
+  ],
+  "files": 463,
+  "py": 0,
+  "js": 19,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\TorrServer-master\\web",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 138,
+  "py": 0,
+  "js": 86,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\TorrServer-port\\server",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "go.mod"
+  ],
+  "files": 379,
+  "py": 0,
+  "js": 4,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\TorrServer-port\\web",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "package.json"
+  ],
+  "files": 139,
+  "py": 0,
+  "js": 87,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\wt-agents-rewrite",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "requirements.txt"
+  ],
+  "files": 2864,
+  "py": 968,
+  "js": 4,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\wt-audit-corrections",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "requirements.txt"
+  ],
+  "files": 2541,
+  "py": 777,
+  "js": 4,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\wt-edit-gate",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "requirements.txt"
+  ],
+  "files": 2732,
+  "py": 956,
+  "js": 4,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\wt-graph",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "requirements.txt"
+  ],
+  "files": 2788,
+  "py": 994,
+  "js": 4,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\wt-ledger",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "requirements.txt"
+  ],
+  "files": 2753,
+  "py": 969,
+  "js": 4,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\wt-manifest-verify",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml"
+  ],
+  "files": 656,
+  "py": 297,
+  "js": 0,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\wt-mcp2",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "requirements.txt"
+  ],
+  "files": 2860,
+  "py": 1033,
+  "js": 4,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\wt-no-index",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "requirements.txt"
+  ],
+  "files": 1978,
+  "py": 701,
+  "js": 2,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\wt-noconsole",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "requirements.txt"
+  ],
+  "files": 2770,
+  "py": 972,
+  "js": 4,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\wt-outcome-bias",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "requirements.txt"
+  ],
+  "files": 2244,
+  "py": 785,
+  "js": 4,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\wt-rootguard",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "requirements.txt"
+  ],
+  "files": 2762,
+  "py": 970,
+  "js": 4,
+  "rs": 0
+ },
+ {
+  "path": "D:\\Project\\zed-codebase-intelligence",
+  "base": "D:\\Project",
+  "has_git": false,
+  "markers": [
+   "pyproject.toml",
+   "requirements.txt"
+  ],
+  "files": 23,
+  "py": 5,
+  "js": 0,
+  "rs": 0
+ }
+]

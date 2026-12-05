@@ -6,6 +6,7 @@ import hashlib
 import inspect
 import json
 import logging
+import os
 import re
 import threading
 import time
@@ -73,7 +74,9 @@ def _cache_key(*parts: str) -> str:
 # Для таких запросов «get_db» точное совпадение имени — сильный сигнал,
 # который обязан перевешивать семантический мусор dense-поиска
 # (аудит Bot_snow BS-2/BS-4: точные хиты вытеснялись случайными чанками).
-_IDENTIFIER_QUERY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{1,63}$")
+_IDENTIFIER_QUERY_RE = re.compile(
+    r"^[A-Za-z_][A-Za-z0-9_]{1,63}(?:\.[A-Za-z_][A-Za-z0-9_]{0,63}){0,4}$"
+)
 
 # E33: non-code directories demoted in the fused pool (tests/docs/etc.).
 _NON_CODE_PREFIXES = (
@@ -213,6 +216,59 @@ def _is_doc_chunk(meta: Dict[str, Any]) -> bool:
     return is_doc_path(meta.get("file"))
 
 
+def _norm_symbol_name(name: object) -> str:
+    """Last qualifier of a symbol name: ``TaskQueue.ensure_started`` →
+    ``ensure_started``.  Used for exact ranking and for dedupe."""
+    raw = str(name or "").strip()
+    return raw.rsplit(".", 1)[-1].strip() if raw else ""
+
+
+def _norm_result_file(path: object) -> str:
+    """Case/slash-normalized result path (Windows-safe, Linux unchanged)."""
+    return os.path.normcase(str(path or "").replace("\\", "/"))
+
+
+def _result_key(r: Dict) -> tuple:
+    """Identity of a result: file + line range, else file + normalized symbol."""
+    meta = r.get("metadata") or {}
+    file = _norm_result_file(meta.get("file", ""))
+    start = meta.get("start_line")
+    if start is not None:
+        try:
+            end = meta.get("end_line")
+            return ("range", file, int(start), int(end if end is not None else start))
+        except (TypeError, ValueError):
+            pass
+    sym = _norm_symbol_name(meta.get("symbol_name", ""))
+    if not sym:
+        sym = _norm_symbol_name(_extract_symbol_name(str(r.get("text", "") or "")))
+    if sym:
+        return ("symbol", file, sym)
+    return ("anonymous", file, meta.get("chunk_index"), r.get("text", ""))
+
+
+def _is_definition_chunk(r: Dict, query: str = "") -> bool:
+    """True when this chunk contains the definition, not a body/call site."""
+    meta = r.get("metadata") or {}
+    if meta.get("is_definition") is True:
+        return True
+    kind = str(meta.get("symbol_kind") or meta.get("symbol_type") or "").lower()
+    if "definition" in kind:
+        return True
+    text = str(r.get("text", "") or "")
+    sym = _norm_symbol_name(meta.get("symbol_name", ""))
+    target = _norm_symbol_name(query) or sym
+    if not target:
+        return False
+    return bool(
+        re.search(
+            rf"\b(?:def|class|struct|interface|enum|fn|function|func|type)\s+"
+            rf"{re.escape(target)}\b",
+            text,
+        )
+    )
+
+
 def _exact_name_match(r: Dict, query: str) -> bool:
     """True, если чанк точно совпадает с именем идентификатора-запроса.
 
@@ -224,19 +280,25 @@ def _exact_name_match(r: Dict, query: str) -> bool:
         return False
     meta = r.get("metadata") or {}
     text = str(r.get("text", "") or "")
-    sym = str(meta.get("symbol_name", "") or "")
+    sym = _norm_symbol_name(meta.get("symbol_name", ""))
     if not sym:
-        sym = _extract_symbol_name(text)
+        sym = _norm_symbol_name(_extract_symbol_name(text))
     if not sym:
         return False
     sym_l = sym.lower()
-    ql = q.lower()
-    return (
-        sym_l == ql
-        or ql in sym_l
-        or bool(re.search(rf"\bdef\s+{re.escape(q)}\s*\(", text))
-        or bool(re.search(rf"\b{re.escape(q)}\s*\(", text))
+    ql = _norm_symbol_name(q).lower()
+    if not ql:
+        return False
+    # Exact definition, not substring and not a bare call site:
+    # `_ensure_started` must not receive the `ensure_started` boost, and a
+    # `self.ensure_started()` line inside `submit` must rank below the
+    # definition (live trial 2026-12-05: line 267 outranked line 107).
+    # Definition keywords cover class/struct/fn too, not only `def`.
+    def_re = re.compile(
+        rf"\b(?:def|class|struct|interface|enum|fn|function|func)\s+"
+        rf"{re.escape(q)}\b"
     )
+    return sym_l == ql or bool(def_re.search(text))
 
 
 def _boost_exact_name_matches(results: List[dict], query: str) -> List[dict]:
@@ -254,7 +316,13 @@ def _boost_exact_name_matches(results: List[dict], query: str) -> List[dict]:
         # кода) НЕ бустуются точным именем — иначе они вытесняли бы сам код из топа.
         if _is_doc_chunk(r.get("metadata") or {}):
             continue
-        if _exact_name_match(r, q):
+        if (
+            _exact_name_match(r, q)
+            and _is_definition_chunk(r, q)
+            and not r.get("exact_name_boost")
+        ):
+            # Idempotent: an accidental second pass must not turn x100 into
+            # x10000 (review round 2, I1-R05).
             r["final_score"] = (r.get("final_score", 0) or 0) * 100.0
             r["exact_name_boost"] = True
 
@@ -469,12 +537,8 @@ def _prepend_code_name_matches(
     if not _IDENTIFIER_QUERY_RE.match(q) or not pool:
         return results
 
-    def _key(r: Dict) -> Tuple[str, str]:
-        meta = r.get("metadata") or {}
-        return (
-            str(meta.get("file", "") or ""),
-            (_extract_symbol_name(str(r.get("text", "") or "")) or ""),
-        )
+    def _key(r: Dict) -> tuple:
+        return _result_key(r)
 
     exact = [
         r for r in pool
@@ -504,28 +568,38 @@ def _dedupe_by_symbol(results: List[dict]) -> List[dict]:
     best: Dict[tuple, dict] = {}
     for r in results:
         meta = r.get("metadata") or {}
-        file = meta.get("file", "")
-        sym = str(meta.get("symbol_name", "") or "")
+        sym = _norm_symbol_name(meta.get("symbol_name", ""))
         if not sym:
-            sym = _extract_symbol_name(str(r.get("text", "") or ""))
+            sym = _norm_symbol_name(_extract_symbol_name(str(r.get("text", "") or "")))
         if not sym:
             continue  # безымянные чанки всегда проходят
-        key = (file, sym)
+        key = _result_key(r)
         score = r.get("final_score", 0) or 0
-        if key not in best or score > best[key].get("final_score", float("-inf")):
+        if key not in best:
+            best[key] = r
+            continue
+        cur = best[key]
+        # A definition beats a body/call-site chunk even with a lower score;
+        # only compare scores inside the same definition class.
+        if _is_definition_chunk(r) != _is_definition_chunk(cur):
+            if _is_definition_chunk(r):
+                best[key] = r
+        elif score > (cur.get("final_score", 0) or 0):
             best[key] = r
 
     seen: set = set()
     out: List[dict] = []
     for r in results:
         meta = r.get("metadata") or {}
-        sym = str(meta.get("symbol_name", "") or "")
+        sym = _norm_symbol_name(meta.get("symbol_name", ""))
         if not sym:
-            sym = _extract_symbol_name(str(r.get("text", "") or ""))
+            sym = _norm_symbol_name(_extract_symbol_name(str(r.get("text", "") or "")))
         if not sym:
             out.append(r)
             continue
-        key = (meta.get("file", ""), sym)
+        # Range identity collapses qualified/bare spellings and path variants;
+        # one chunk must not reach the formatter twice under two symbol names.
+        key = _result_key(r)
         if key not in seen:
             seen.add(key)
             out.append(best[key])
@@ -1986,16 +2060,24 @@ class Searcher(BM25Mixin, FTS5Mixin, ISearcher, AgenticSearchMixin):
             _gs = self._graph_stage(query, limit, layer=layer)
             if _gs:
                 _have = {
-                    (r.get("metadata", {}).get("file"),
-                     r.get("metadata", {}).get("symbol_name"))
+                    (
+                        _norm_result_file(r.get("metadata", {}).get("file")),
+                        _norm_symbol_name(r.get("metadata", {}).get("symbol_name")),
+                    )
                     for r in results
                 }
                 _fresh = [
                     r for r in _gs
-                    if (r["metadata"]["file"], r["metadata"]["symbol_name"]) not in _have
+                    if (
+                        _norm_result_file(r["metadata"]["file"]),
+                        _norm_symbol_name(r["metadata"].get("symbol_name")),
+                    ) not in _have
                 ]
                 if _fresh:
                     results = _fresh + results
+                    # The graph stage can re-add the same chunk under another
+                    # symbol spelling; dedupe again after the merge.
+                    results = _dedupe_by_symbol(results)
 
             # Graph context expansion для fast mode (Задача 5/5): связи из
             # графа вызовов (callers/callees) видны агенту без reranker'а.
@@ -2005,6 +2087,11 @@ class Searcher(BM25Mixin, FTS5Mixin, ISearcher, AgenticSearchMixin):
             t1 = time.perf_counter()
             results = self._expand_graph_context(results, query)
             timing["graph_expansion_ms"] = (time.perf_counter() - t1) * 1000
+
+            # Final exact pass: graph expansion may prepend a substring symbol
+            # (`_ensure_started`) above the exact one (`ensure_started`).
+            results = _boost_exact_name_matches(results, query)
+            results = _dedupe_by_symbol(results)
 
             # WS7: trust + instruction-флаги (fast-mode не идёт через hybrid).
             if results:
@@ -2164,11 +2251,23 @@ class Searcher(BM25Mixin, FTS5Mixin, ISearcher, AgenticSearchMixin):
                 si = getattr(self.indexer, "symbol_index", None)
             if si is None or not hasattr(si, "search_symbols"):
                 return []
-            refs = si.search_symbols(query, top_k=limit)
+            refs = si.search_symbols(query, top_k=max(limit, 10))
             if not refs:
                 return []
-            # Сортируем: определения выше использований (защита от перематчинга)
-            refs_sorted = sorted(refs, key=lambda r: 0 if r.is_definition else 1)
+            # Deterministic order: definitions first, then exact symbol names,
+            # then usages (matches the (is_definition, exact) sort key below).
+            # `search_symbols` is substring-based; without this,
+            # `_ensure_started` outranked `ensure_started` (live trial 2026-12-05).
+            q_norm = _norm_symbol_name(query).lower()
+
+            def _ref_rank(r) -> tuple:
+                sym = _norm_symbol_name(getattr(r, "symbol", "")).lower()
+                return (
+                    0 if getattr(r, "is_definition", False) else 1,
+                    0 if sym == q_norm else 1,
+                )
+
+            refs_sorted = sorted(refs, key=_ref_rank)
             out: List[dict] = []
             project_path = getattr(self.indexer, "project_path", None)
             from pathlib import Path as _Path

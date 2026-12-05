@@ -27,7 +27,9 @@ import time
 from pathlib import Path
 from typing import Optional
 
-__all__ = ["acquire", "release", "is_active", "lease_path", "holder"]
+__all__ = [
+    "acquire", "release", "refresh", "is_active", "lease_path", "holder",
+]
 
 _DEFAULT_MAX_AGE_S = 300.0
 
@@ -112,6 +114,33 @@ def release(pid: Optional[int] = None) -> None:
             entry["ts"] = time.time()
             pids[key] = entry
         data["pids"] = pids
+        _save(data)
+    except Exception:  # noqa: BLE001 — never break indexing over a lease write
+        pass
+
+
+def refresh(pid: Optional[int] = None) -> None:
+    """Update the timestamp of an existing lease without touching its count.
+
+    Progress heartbeats used to call ``acquire()`` on every tick while the job
+    released only once: every reindex leaked ~100 ref-counts per process and
+    the embedder looked busy forever (2026-12-05). A heartbeat must not add a
+    reference.
+    """
+    if pid is None:
+        pid = os.getpid()
+    try:
+        data = _load()
+        pids = data.get("pids", {})
+        if not isinstance(pids, dict):
+            return
+        entry = pids.get(str(pid))
+        if not isinstance(entry, dict):
+            return
+        entry["ts"] = time.time()
+        pids[str(pid)] = entry
+        data["pids"] = pids
+        data["last_touch"] = time.time()
         _save(data)
     except Exception:  # noqa: BLE001 — never break indexing over a lease write
         pass

@@ -12,7 +12,7 @@
   as_dict()-отчёт.
 
 Не назначает timeout_ms на error_boundary: лимит реального прогона задаётся
-trace_timeout (default 600s из MSCODEBASE_BOOTSTRAP_TRACE_TIMEOUT) — это
+trace_timeout (default 120s из MSCODEBASE_BOOTSTRAP_TRACE_TIMEOUT) — это
 in-product предел, не транспортный.
 """
 
@@ -45,8 +45,15 @@ class BootstrapPipelineTool(MCPTool):
         graph_path: str = "",
         extra_pytest_args: Optional[List[str]] = None,
         trace_timeout: Optional[float] = None,
-        **kwargs: Any,
-    ) -> Dict:
+        # Explicit optional: `**kwargs` became a REQUIRED field in the MCP
+        # schema, so a plain bootstrap_pipeline(project_root=...) failed
+        # validation before running (express probe, 2026-12-05). Accepted for
+        # schema compatibility only; intentionally not forwarded (review 2026-12-05).
+        kwargs: Optional[Dict[str, Any]] = None,
+    ) -> str:
+        # error_boundary renders the dict report to text; the annotation must
+        # say str or the MCP SDK rejects the result ("executeOutput | result |
+        # Input should be a valid dictionary", express probe 2026-12-05).
         # W3 (red-team 2026-12-03): bootstrap пишет graph_path и запускает pytest
         # с `cwd=project_root`/`-p` плагинами. Граница — только активный проект,
         # а src/graph обязаны лежать внутри него.
@@ -90,14 +97,29 @@ class BootstrapPipelineTool(MCPTool):
 
         from src.core.bootstrap_pipeline import run_bootstrap_pipeline
 
-        result = await asyncio.to_thread(
-            run_bootstrap_pipeline,
-            root,
-            src_dir=src,
-            graph_path=graph,
-            extra_pytest_args=extra_pytest_args,
-            trace_timeout=trace_timeout,
-        )
+        # Bound the whole pipeline, not only pytest: detect_entities and graph
+        # building also run on the project and could exceed the client timeout.
+        budget = float(trace_timeout or 120.0) + 60.0
+        try:
+            result = await asyncio.wait_for(
+                asyncio.to_thread(
+                    run_bootstrap_pipeline,
+                    root,
+                    src_dir=src,
+                    graph_path=graph,
+                    extra_pytest_args=extra_pytest_args,
+                    trace_timeout=trace_timeout,
+                ),
+                timeout=budget,
+            )
+        except asyncio.TimeoutError as exc:
+            raise ToolError(
+                status="timeout",
+                message=(
+                    f"bootstrap_pipeline exceeded {budget:.0f}s; the client gets "
+                    "a terminal timeout instead of hanging."
+                ),
+            ) from exc
 
         report = result.as_dict()
         report["summary"] = (

@@ -1,0 +1,56 @@
+{
+ "path": "D:\\Project\\456789",
+ "base": "D:\\Project",
+ "has_git": false,
+ "markers": [
+  "package.json"
+ ],
+ "files": 1244,
+ "py": 12,
+ "js": 903,
+ "rs": 1,
+ "slug": "b52a282d94",
+ "probe": {
+  "symbol": "rule_id",
+  "file": "D:\\Project\\456789\\.github\\scripts\\threatcrush-to-sarif.py",
+  "rel": ".github/scripts/threatcrush-to-sarif.py",
+  "line": 55,
+  "lang": "python"
+ },
+ "run_a": {
+  "full": {
+   "seconds": 38.7,
+   "terminal": true,
+   "status": "✅ **Job 0386d204** — Complete    [███████████████] `100%`    Статус: `completed`    Прогресс: Complete ",
+   "job": "0386d204"
+  },
+  "health": {
+   "chunks": 3639,
+   "symbols": 7126,
+   "health": "healthy"
+  },
+  "symbol_excerpt": "🔍 **rule_id** — 1 defs, 1 callers, 3 callees |    ↳ всего с транзитивными: 2 (глубина 2) |  | 📄 Definition: `D:/Project/456789/.github/scripts/threatcrush-to-sarif.py` line 55 |  | ⬆️ **Called from:** |    • `to_sarif` → D:/Project/456789/.github/scripts/threatcrush-to-sarif.py:104 |    • `mai",
+  "symbol_found": true,
+  "search_hit": true,
+  "impact_ok": true,
+  "zero_ms": 59,
+  "zero_clean": true,
+  "docs_written": false,
+  "mscodebase_created": false
+ },
+ "run_a_seconds": 46.5,
+ "checks": {
+  "index_terminal": true,
+  "chunks": true,
+  "symbol_found": true,
+  "search_hit": true,
+  "impact_ok": true,
+  "zero_clean": true,
+  "zero_fast": true,
+  "no_docs_write": true,
+  "no_mscodebase": true,
+  "f1_symbols_after_fresh_data": true,
+  "scan_terminal": true
+ },
+ "pass": true
+}

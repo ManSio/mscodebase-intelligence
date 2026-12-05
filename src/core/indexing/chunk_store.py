@@ -39,10 +39,18 @@ def get_chunks_db_path(project_path: Path | str) -> Path:
 
     env = os.getenv("MSCODEBASE_CHUNKS_DB", "").strip()
     if env:
+        # Guard (red-team 2026-12-05): an env override must not bypass the
+        # system-root boundary that the default path enforces below.
+        from src.core.utils.path_safety import is_forbidden_root
+
+        if is_forbidden_root(env):
+            raise ValueError(
+                f"refusing MSCODEBASE_CHUNKS_DB under a system directory: {env}"
+            )
         return Path(env)
     # Защита от записи индекса внутрь каталога ОС: хост может запустить сервер
     # с cwd=C:\Windows, и `.mscodebase/chunks.db` окажется в системном каталоге.
-    from src.core.project_resolution import is_forbidden_root
+    from src.core.utils.path_safety import is_forbidden_root
 
     if is_forbidden_root(project_path):
         raise ValueError(
@@ -261,6 +269,10 @@ class SQLiteChunkStore:
     # ── Reads ─────────────────────────────────────────────────
 
     def count(self) -> int:
+        # A read must not create <project>/.mscodebase/chunks.db. Status checks
+        # run for every search; creating the store there mutated foreign trees.
+        if not self.db_path.is_file():
+            return 0
         with self._lock:
             conn = self._ensure_conn()
             return int(conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0])
@@ -274,7 +286,7 @@ class SQLiteChunkStore:
         caller.
         """
         fts_q = _fts_phrase(term)
-        if not fts_q:
+        if not fts_q or not self.db_path.is_file():
             return 0
         with self._lock:
             conn = self._ensure_conn()
@@ -290,6 +302,8 @@ class SQLiteChunkStore:
 
     def file_hash(self, file_path: str) -> Optional[str]:
         """Stored content hash for a file (None if the file is absent)."""
+        if not self.db_path.is_file():
+            return None
         with self._lock:
             conn = self._ensure_conn()
             row = conn.execute(
@@ -299,6 +313,8 @@ class SQLiteChunkStore:
             return str(row[0]) if row and row[0] else None
 
     def files_count(self) -> int:
+        if not self.db_path.is_file():
+            return 0
         with self._lock:
             conn = self._ensure_conn()
             return int(
@@ -312,6 +328,8 @@ class SQLiteChunkStore:
         — тот же контракт, что FreshnessChecker ждёт от LanceDB, поэтому
         hot-reload работает и в Phase 3, где таблица LanceDB пуста.
         """
+        if not self.db_path.is_file():
+            return {"_has_stat": True, "_paths": {}}
         with self._lock:
             conn = self._ensure_conn()
             rows = conn.execute(
@@ -342,7 +360,7 @@ class SQLiteChunkStore:
         ``{"text": ..., "metadata": {...}, "final_score": ...}``.
         """
         fts_q = _fts_query(query)
-        if not fts_q:
+        if not fts_q or not self.db_path.is_file():
             return []
 
         with self._lock:
@@ -422,7 +440,7 @@ class SQLiteChunkStore:
         self, file_path: str, symbol_name: str
     ) -> Optional[Dict[str, Any]]:
         """Return the first chunk for a (file, symbol) pair, or None."""
-        if not file_path or not symbol_name:
+        if not file_path or not symbol_name or not self.db_path.is_file():
             return None
         with self._lock:
             conn = self._ensure_conn()
@@ -527,7 +545,7 @@ class SQLiteChunkStore:
 
     def get_file_head(self, file_path: str) -> Optional[Dict[str, Any]]:
         """Return the chunk_index=0 chunk for a file (module head), or None."""
-        if not file_path:
+        if not file_path or not self.db_path.is_file():
             return None
         with self._lock:
             conn = self._ensure_conn()
@@ -576,7 +594,7 @@ class SQLiteChunkStore:
         self, file_path: str, line: int
     ) -> Optional[Dict[str, Any]]:
         """Return the nearest chunk at/just before a source line, or None."""
-        if not file_path:
+        if not file_path or not self.db_path.is_file():
             return None
         with self._lock:
             conn = self._ensure_conn()
@@ -637,6 +655,8 @@ class SQLiteChunkStore:
 
     def all_records(self) -> List[Dict[str, Any]]:
         """All chunks (for BM25 compatibility / diagnostics)."""
+        if not self.db_path.is_file():
+            return []
         with self._lock:
             conn = self._ensure_conn()
             rows = conn.execute(

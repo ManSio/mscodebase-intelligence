@@ -79,14 +79,17 @@ class GrepCodeTool(MCPTool):
     @error_boundary("grep_code", timeout_ms=45000)
     async def execute(
         self,
-        pattern: str,
+        pattern: str = "",
         scope: str = "code",
         file_path: str = "",
         max_matches: int = 50,
         context_lines: int = 0,
         project_root: str = "",
+        query: str = "",
     ) -> str:
-        pattern = (pattern or "").strip()
+        # Agents reach for `query` (as in search_code). Accept it as an alias
+        # instead of failing schema validation with "pattern: Missing key".
+        pattern = (pattern or query or "").strip()
         if not pattern:
             return "grep_code: пустой pattern"
         if len(pattern) > _MAX_PATTERN:

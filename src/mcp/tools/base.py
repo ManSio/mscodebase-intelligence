@@ -383,7 +383,8 @@ class MCPTool(ABC):
             )
         return _(
             "Index is empty for {path} and no indexing was started. Run "
-            "codebase(action='index', path='project_dir').",
+            "intel_trigger_reindex() and poll intel_get_job_status "
+            "until it completes.",
             path=path,
         )
 

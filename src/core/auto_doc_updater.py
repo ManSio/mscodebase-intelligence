@@ -43,6 +43,29 @@ def _ledger_autosync_enabled() -> bool:
     }
 
 
+def autodoc_allowed(project_root: str | Path) -> bool:
+    """Whether an *implicit* doc update may write into this project.
+
+    Indexing a foreign/read-only corpus must not create ``docs/generated``
+    inside it. Explicit ``auto_update_docs`` calls are always allowed; only
+    the automatic post-reindex/idle triggers are gated.
+
+    Opt-in: ``MSCODEBASE_AUTODOC=1`` or a ``__mscodebase_ext__.marker`` at the
+    project root (the MSCodeBase repository itself). An explicit
+    ``MSCODEBASE_AUTODOC=0`` wins over the marker.
+    """
+    env = os.getenv("MSCODEBASE_AUTODOC", "").strip().lower()
+    if env in {"0", "false", "no", "off"}:
+        return False
+    if env in {"1", "true", "yes", "on"}:
+        return True
+    try:
+        marker = Path(project_root).resolve() / "__mscodebase_ext__.marker"
+        return marker.is_file()
+    except OSError:
+        return False
+
+
 @dataclass
 class BrokenRef:
     """Одна битая ссылка в документации."""

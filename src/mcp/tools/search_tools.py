@@ -20,7 +20,6 @@ from src.config.settings import get_config
 from src.core.di_container import ServiceCollection
 from src.core.error_handler import error_boundary
 from src.core.search.query_plan import apply_plan_boosts, build_plan
-from src.core.utils.grep_fallback import grep_fallback as _grep_fallback
 from src.mcp.tools.base import MCPTool
 from src.utils.i18n import _
 from src.utils.ui_formatter import format_search_code
@@ -268,7 +267,9 @@ class SearchCodeTool(MCPTool):
         super().__init__(services, tool_name="search_code")
         self._hot_reload_task: Optional[asyncio.Task] = None
 
-    @error_boundary("search_code", timeout_ms=15000, max_retries=1)
+    # No retry: a slow embedder made a failed fast query wait 2×15 s (red-team
+    # 2026-12-05). One bounded attempt returns the timeout to the agent.
+    @error_boundary("search_code", timeout_ms=15000, max_retries=0)
     async def execute(
         self,
         query: str,
@@ -279,6 +280,7 @@ class SearchCodeTool(MCPTool):
         explain: bool = False,
         project_root: str = "",
         primary_query: str = "",
+        primary: str = "",
         must_include: Optional[list[str]] = None,
         symbols: Optional[list[str]] = None,
         intent: str = "",
@@ -361,10 +363,12 @@ class SearchCodeTool(MCPTool):
             result_str = stale_banner + self._format_results(
                 raw, "quality", project_header=project_header
             )
-        elif primary_query or must_include or symbols:
+        elif primary_query or primary or must_include or symbols:
             # E45: agent-supplied plan — one primary query + exact boosts.
+            # `primary` is the field name plan_search emits; `primary_query`
+            # is this tool's historical name. Accept both (F6, 2026-12-05).
             _searcher = self.resolve_searcher(explicit_project_root=_pr or None)
-            _q = (primary_query or "").strip() or query
+            _q = (primary_query or primary or "").strip() or query
             _t0 = time.perf_counter()
             _pool = await _searcher.hybrid_search_async(
                 _q,
@@ -516,17 +520,11 @@ class SearchCodeTool(MCPTool):
         if explain and isinstance(raw, dict) and raw.get("trace"):
             result_str += _render_explain(raw["trace"], effective_limit)
 
-        # Обогащаем телеметрию
-        # Grep fallback — ТОЛЬКО для dict-режимов (fast/quality), которые реально
-        # посчитали results_count. str-режимы (deep/context/ask/auto) сами владеют
-        # своим выводом — их НЕ подменяем (баг 2026-08-18: deep/auto всегда падали
-        # в grep, теряя семантический результат, т.к. results_count оставался 0).
-        if results_count == 0 and isinstance(raw, dict):
-            grep_results = _grep_fallback(query, filter_layer)
-            if grep_results:
-                result_str = stale_banner + project_header + "\n" + grep_results
-                results_count = 1
-                mode = "grep_fallback"
+        # No grep fallback here. `require_ready_project` already rejects an
+        # empty index with an actionable reindex hint, so the old fallback was
+        # unreachable on that path — and on a healthy index it turned a genuine
+        # zero into a 9.7 s tree scan (audit 2026-12-05). `grep_fallback` stays
+        # available to incident analysis, with a root-boundary guard.
 
         confidence = 0.85 if results_count > 0 else 0.3
         detail = f"{results_count} results, mode={mode}"
@@ -782,6 +780,25 @@ class GetSymbolInfoTool(MCPTool):
         if answer is not None:
             return answer
 
+        # Отличаем «символа нет» от «symbol-слой пуст»: иначе агент получает
+        # мягкое "not found" и совет искать в search_code вместо переиндексации
+        # (независимый express-прогон 2026-12-05: symbols=0, createApplication
+        # реально есть в lib/express.js:36).
+        try:
+            _symbol_count = si.get_symbol_count()
+        except Exception:  # noqa: BLE001 — диагностика не должна ломать ответ
+            _symbol_count = -1
+        if _symbol_count == 0:
+            return _(
+                "⚠️ **{query}** — symbol layer is empty (0 symbols).\n\n"
+                "The project graph was not built, so a real symbol looks "
+                "'not found'. This is not a name mismatch.\n\n"
+                "💡 **next_step:** run `intel_trigger_reindex(mode='full')`, "
+                "poll `intel_get_job_status`, then retry. If it still says 0, "
+                "check `get_health_report`.",
+                query=query,
+            )
+
         # Индекс мог отстать: файл появился после последней сборки. Одна сверка
         # свежести (stat-sweep, ~18 мс на 1100 файлов) с бюджетом 3 с; без неё
         # «not found» врёт про символ, который в файле уже есть (issue #150).
@@ -1016,8 +1033,9 @@ def _impact_not_found_payload(symbol: str, symbol_count: int) -> dict:
                 symbol=symbol,
             ),
             "next_step": _(
-                "Reindex the project: codebase(action='index', path='project_dir') "
-                "— the symbol graph is built during a full index."
+                "Run intel_trigger_reindex() and poll "
+                "intel_get_job_status until it completes. codebase(action='index') "
+                "only reports status; it does not index."
             ),
         }
     return {

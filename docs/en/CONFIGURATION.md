@@ -119,6 +119,7 @@ Security details and the threat model: [SECURITY.md](SECURITY.md).
 | `MSCODEBASE_ISOLATION_GATE` | `advisory` | `advisory` / `block` / `off` for graph isolation |
 | `MSCODEBASE_GATE_LOG` | `%TEMP%/opencode/mscodebase_gate.log` | Plugin log path |
 | `MSCODEBASE_PY` | `<repo>/venv/Scripts/python.exe` | Interpreter the plugin calls |
+| `MSCODEBASE_AUTODOC` | marker-based | Implicit doc refresh after reindex: `1` on, `0` off; by default only projects with `__mscodebase_ext__.marker` |
 | `MSCODEBASE_AUTODOC_LEDGERS` | off | Let AutoDocUpdater rewrite agent-owned registries |
 | `MSCB_PRECOMMIT_FAST` / `MSCB_PRECOMMIT_GATE_TIMEOUT` | — / `900` | Pre-commit shortcuts and budget |
 

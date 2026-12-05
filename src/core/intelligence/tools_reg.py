@@ -61,51 +61,74 @@ def register_intelligence_tools(mcp_app, intel_layer):
                 "(read-only окно). Индекс живого писателя не трогаем."
             )
 
-        if mode == "full":
-            try:
-                # ── АТОМАРНАЯ очистка БД (фикс INC-6C62 'Not found' при full reindex) ──
-                # drop_table + create_table в LanceDB НЕ удаляет физические файлы:
-                # новая таблица наследует цепочку версий со ссылками на мёртвые
-                # фрагменты -> финальная optimize падает с 'Not found'. Вместо этого:
-                # close (mmap) → gc → rmtree директории таблицы → reconnect.
-                if _dbm is not None and hasattr(_dbm, "recreate_table_physical"):
-                    # Guard: запрещаем concurrent search читать БД во время очистки
-                    if hasattr(_dbm, "set_reindexing"):
-                        _dbm.set_reindexing()
-                    try:
-                        if not _dbm.recreate_table_physical():
-                            logger.warning(
-                                "recreate_table_physical failed — fallback to drop+create"
-                            )
-                            try:
-                                _dbm.db.drop_table(_dbm.table_name)
-                            except Exception:
-                                pass  # таблицы может не быть
-                            _dbm.db.create_table(_dbm.table_name, schema=_dbm.schema)
-                            _dbm.reset_connection()
-                    finally:
-                        if hasattr(_dbm, "clear_reindexing"):
-                            _dbm.clear_reindexing()
-                else:
-                    # Fallback: если db_manager недоступен — старый путь (редко).
-                    # Задача 4/5: индекс теперь в системной папке, не в проекте.
-                    from src.core.artifact_paths import (
-                        get_index_dir,
-                        legacy_project_dirs,
+        # ONE critical section for BOTH modes: an incremental call during a
+        # full's clear would create a job before `_reindex_job_id` is set and
+        # silently swallow the requested full (red-team I5-R5c). Separate lock
+        # from trigger_async_reindex's own lock — no self-deadlock.
+        trigger_lock = getattr(intel_layer, "_reindex_trigger_lock", None)
+        if trigger_lock is None:
+            trigger_lock = intel_layer._reindex_trigger_lock = asyncio.Lock()
+        async with trigger_lock:
+            if mode == "full":
+                active = getattr(
+                    intel_layer, "get_active_reindex_job_id", lambda: None
+                )()
+                if active:
+                    return (
+                        f"⚠️ Переиндексация уже выполняется (job {active}). "
+                        "Запрос full не применён: дождитесь intel_get_job_status "
+                        "= completed и повторите."
                     )
-                    from src.core.utils.path_safety import remove_tree_no_follow
+                try:
+                    # ── АТОМАРНАЯ очистка БД (фикс INC-6C62 'Not found' при full reindex) ──
+                    # drop_table + create_table в LanceDB НЕ удаляет физические файлы:
+                    # новая таблица наследует цепочку версий со ссылками на мёртвые
+                    # фрагменты -> финальная optimize падает с 'Not found'. Вместо этого:
+                    # close (mmap) → gc → rmtree директории таблицы → reconnect.
+                    if _dbm is not None and hasattr(_dbm, "recreate_table_physical"):
+                        # Guard: запрещаем concurrent search читать БД во время очистки
+                        if hasattr(_dbm, "set_reindexing"):
+                            _dbm.set_reindexing()
+                        try:
+                            if not _dbm.recreate_table_physical():
+                                logger.warning(
+                                    "recreate_table_physical failed — fallback to drop+create"
+                                )
+                                try:
+                                    _dbm.db.drop_table(_dbm.table_name)
+                                except Exception:
+                                    pass  # таблицы может не быть
+                                _dbm.db.create_table(
+                                    _dbm.table_name, schema=_dbm.schema
+                                )
+                                _dbm.reset_connection()
+                        finally:
+                            if hasattr(_dbm, "clear_reindexing"):
+                                _dbm.clear_reindexing()
+                    else:
+                        # Fallback: если db_manager недоступен — старый путь (редко).
+                        # Задача 4/5: индекс теперь в системной папке, не в проекте.
+                        from src.core.artifact_paths import (
+                            get_index_dir,
+                            legacy_project_dirs,
+                        )
+                        from src.core.utils.path_safety import remove_tree_no_follow
 
-                    _targets = [get_index_dir(intel_layer.project_path)]
-                    _targets += legacy_project_dirs(intel_layer.project_path)
-                    ext_root = __import__('os').environ.get('_ext_root', '')
-                    if ext_root:
-                        _targets.append(__import__('pathlib').Path(ext_root) / '.codebase_indices')
-                    for _t in _targets:
-                        if _t.exists() and _t.is_dir():
-                            remove_tree_no_follow(_t)
-            except Exception as e:
-                return f"⚠️ Ошибка при очистке БД: {e}"
-        job_id = await intel_layer.trigger_async_reindex()
+                        _targets = [get_index_dir(intel_layer.project_path)]
+                        _targets += legacy_project_dirs(intel_layer.project_path)
+                        ext_root = __import__('os').environ.get('_ext_root', '')
+                        if ext_root:
+                            _targets.append(
+                                __import__('pathlib').Path(ext_root) / '.codebase_indices'
+                            )
+                        for _t in _targets:
+                            if _t.exists() and _t.is_dir():
+                                remove_tree_no_follow(_t)
+                except Exception as e:
+                    return f"⚠️ Ошибка при очистке БД: {e}"
+                job_id = await intel_layer.trigger_async_reindex(force_rebuild=True)
+            else:
+                job_id = await intel_layer.trigger_async_reindex(force_rebuild=False)
 
         # Ждём 2 секунды, чтобы индексация дала первый прогресс
         await asyncio.sleep(2)
@@ -166,74 +189,88 @@ def register_intelligence_tools(mcp_app, intel_layer):
     @mcp_app.tool("intel_reset_index")
     async def reset_index() -> str:
         """Полный сброс индекса: удалить LanceDB БД и запустить переиндексацию с нуля. Не требует перезапуска."""
-        try:
-            # Consistency Engine (WS2): полный сброс — индекс недоверен до пересоздания.
-            try:
-                from src.core.consistency import get_consistency_tracker
-
-                get_consistency_tracker().mark_corrupted(
-                    "index", "intel_reset_index: full wipe"
-                )
-            except Exception:  # noqa: BLE001
-                pass
-            # 1. СНАЧАЛА закрываем все handle'ы БД (mmap) — до удаления файлов
-            _idx = getattr(intel_layer, "indexer", None)
-            _dbm = getattr(_idx, "db_manager", None) if _idx else None
-
-            # P0-4 (аудит 2026-12-03): сброс без PID-lock удалял индекс живого
-            # писателя (RT-5: read-only экземпляр снёс 6 файлов). Разрешаем
-            # только держателю lock-а.
-            if _dbm is None or getattr(_dbm, "_db_lock", None) is None:
+        trigger_lock = getattr(intel_layer, "_reindex_trigger_lock", None)
+        if trigger_lock is None:
+            trigger_lock = intel_layer._reindex_trigger_lock = asyncio.Lock()
+        async with trigger_lock:
+            active = getattr(
+                intel_layer, "get_active_reindex_job_id", lambda: None
+            )()
+            if active:
                 return (
-                    "❌ Сброс индекса отклонён: нет доступа к lock-у БД — "
-                    "нельзя подтвердить, что этот процесс единственный писатель."
+                    f"⚠️ Сброс отклонён: активна переиндексация (job {active}). "
+                    "Дождитесь intel_get_job_status = completed."
                 )
             try:
-                _held = _dbm._db_lock.is_held()
-            except Exception:  # noqa: BLE001 — не смогли проверить = отказ
-                _held = False
-            if not _held:
-                return (
-                    "❌ Сброс индекса отклонён: база занята другим процессом "
-                    "MCP (read-only). Закройте второе окно или задайте этой "
-                    "сессии свой MSCODEBASE_DATA_DIR."
-                )
+                # Consistency Engine (WS2): полный сброс — индекс недоверен до пересоздания.
+                try:
+                    from src.core.consistency import get_consistency_tracker
 
-            # P-102: lock НЕ отпускаем. Основной каталог БД пересоздаём через
-            # db_manager — он удаляет содержимое, сохраняя `.write_lock`
-            # (идентичность владельца). Legacy-каталоги внутри проекта
-            # активного lock-а не держат.
-            _recreate_ok = True
-            try:
-                if not _dbm.recreate_table_physical():
+                    get_consistency_tracker().mark_corrupted(
+                        "index", "intel_reset_index: full wipe"
+                    )
+                except Exception:  # noqa: BLE001
+                    pass
+                # 1. СНАЧАЛА закрываем все handle'ы БД (mmap) — до удаления файлов
+                _idx = getattr(intel_layer, "indexer", None)
+                _dbm = getattr(_idx, "db_manager", None) if _idx else None
+
+                # P0-4 (аудит 2026-12-03): сброс без PID-lock удалял индекс живого
+                # писателя (RT-5: read-only экземпляр снёс 6 файлов). Разрешаем
+                # только держателю lock-а.
+                if _dbm is None or getattr(_dbm, "_db_lock", None) is None:
+                    return (
+                        "❌ Сброс индекса отклонён: нет доступа к lock-у БД — "
+                        "нельзя подтвердить, что этот процесс единственный писатель."
+                    )
+                try:
+                    _held = _dbm._db_lock.is_held()
+                except Exception:  # noqa: BLE001 — не смогли проверить = отказ
+                    _held = False
+                if not _held:
+                    return (
+                        "❌ Сброс индекса отклонён: база занята другим процессом "
+                        "MCP (read-only). Закройте второе окно или задайте этой "
+                        "сессии свой MSCODEBASE_DATA_DIR."
+                    )
+
+                # P-102: lock НЕ отпускаем. Основной каталог БД пересоздаём через
+                # db_manager — он удаляет содержимое, сохраняя `.write_lock`
+                # (идентичность владельца). Legacy-каталоги внутри проекта
+                # активного lock-а не держат.
+                _recreate_ok = True
+                try:
+                    if not _dbm.recreate_table_physical():
+                        _recreate_ok = False
+                except Exception as _rec_err:  # noqa: BLE001 — причина уходит в ответ
+                    logger.warning(f"reset_index: recreate failed: {_rec_err}")
                     _recreate_ok = False
-            except Exception as _rec_err:  # noqa: BLE001 — причина уходит в ответ
-                logger.warning(f"reset_index: recreate failed: {_rec_err}")
-                _recreate_ok = False
-            if not _recreate_ok:
-                return "⚠️ Ошибка при пересоздании БД — подробности в логе."
+                if not _recreate_ok:
+                    return "⚠️ Ошибка при пересоздании БД — подробности в логе."
 
 
-            from src.core.artifact_paths import legacy_project_dirs
+                from src.core.artifact_paths import legacy_project_dirs
 
-            _legacy = legacy_project_dirs(intel_layer.project_path)
-            ext_root = __import__('os').environ.get('_ext_root', '')
-            if ext_root:
-                _legacy.append(__import__('pathlib').Path(ext_root) / '.codebase_indices')
-            for _t in _legacy:
-                if _t.exists() and _t.is_dir():
-                    try:
-                        # Red-team 2026-12-03: junction/symlink на любой глубине
-                        # не разыменовывается (P-105).
-                        from src.core.utils.path_safety import remove_tree_no_follow
-                        remove_tree_no_follow(_t)
-                        logger.info(f"Removed legacy index dir: {_t}")
-                    except Exception as _rm_err:  # noqa: BLE001
-                        logger.warning(f"Legacy index dir removal failed: {_rm_err}")
-        except Exception as e:
-            return f"⚠️ Ошибка при удалении БД: {e}"
-        # Запускаем переиндексацию
-        job_id = await intel_layer.trigger_async_reindex()
+                _legacy = legacy_project_dirs(intel_layer.project_path)
+                ext_root = __import__('os').environ.get('_ext_root', '')
+                if ext_root:
+                    _legacy.append(__import__('pathlib').Path(ext_root) / '.codebase_indices')
+                for _t in _legacy:
+                    if _t.exists() and _t.is_dir():
+                        try:
+                            # Red-team 2026-12-03: junction/symlink на любой глубине
+                            # не разыменовывается (P-105).
+                            from src.core.utils.path_safety import remove_tree_no_follow
+                            remove_tree_no_follow(_t)
+                            logger.info(f"Removed legacy index dir: {_t}")
+                        except Exception as _rm_err:  # noqa: BLE001
+                            logger.warning(f"Legacy index dir removal failed: {_rm_err}")
+            except Exception as e:
+                return f"⚠️ Ошибка при удалении БД: {e}"
+            # Check → wipe → create job must stay in ONE critical section:
+            # releasing the lock here let a concurrent trigger claim the job
+            # after the wipe (red-team round 3, D4).
+            job_id = await intel_layer.trigger_async_reindex()
         await asyncio.sleep(2)
         job = job_manager.get_job(job_id) if hasattr(job_manager, "get_job") else None
         progress = round(job.progress * 100) if job else 0

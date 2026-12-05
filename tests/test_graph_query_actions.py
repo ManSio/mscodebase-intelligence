@@ -49,12 +49,31 @@ def test_unknown_action_is_rejected_and_names_the_alternatives(monkeypatch):
         return {"status": "ok"}
 
     monkeypatch.setattr(tool, "_execute_query", _fake_query)
-    error = _err(asyncio.run(tool.execute(action="callers", target="compositeLink")))
+    # `callers` was the unknown action in issue #150; it is now supported, so
+    # the rejected example must be genuinely unknown.
+    error = _err(asyncio.run(tool.execute(action="callerz", target="compositeLink")))
 
     assert error["code"] == "VALIDATION_FAILED"
-    assert "callers" in error["message"]
+    assert "callerz" in error["message"]
+    assert "callers" in [str(a) for a in error["details"]["allowed_actions"]]
     assert "query" in error["details"]["allowed_actions"]
     assert called == [], "неизвестный action не должен запускать GraphRAG"
+
+
+def test_callers_action_routes_to_call_graph(monkeypatch):
+    """F6 (2026-12-05): callers is a real action, not a validation error."""
+    tool = _tool()
+    seen: dict = {}
+
+    async def _fake_query(query_type, target, kwargs=None, project_root=""):
+        seen.update(query_type=query_type, target=target)
+        return {"status": "ok", "query_type": query_type, "count": 0}
+
+    monkeypatch.setattr(tool, "_execute_query", _fake_query)
+    raw = asyncio.run(tool.execute(action="callers", target="run"))
+    text = raw if isinstance(raw, str) else str(raw)
+    assert seen == {"query_type": "callers", "target": "run"}
+    assert "callers" in text.lower()
 
 
 def test_unknown_action_points_to_get_symbol_info(monkeypatch):

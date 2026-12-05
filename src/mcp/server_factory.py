@@ -497,7 +497,15 @@ def run_server(original_stdout=None):
 
         # Запускаем MCP внутри async-функции, где event loop уже работает
         async def _run_with_auto_index():
+            # TaskQueue: create_mcp_server() выполняется ДО asyncio.run(), где
+            # get_running_loop() бросает RuntimeError — старт очереди молча
+            # терялся, и scan_changes навсегда оставался queued. Здесь loop уже
+            # работает, поэтому старт гарантирован (start() идемпотентен).
+            from src.core.task_queue import get_task_queue
             from src.mcp.context import _services_cache
+
+            await get_task_queue().start()
+
             # Auto-index — event loop УЖЕ запущен -> create_task сработает
             if _services_cache is not None:
                 asyncio.create_task(_delayed_auto_index(_services_cache))
@@ -553,8 +561,9 @@ async def _delayed_auto_index(services):
             # такого корня = десятки тысяч чужих файлов + `.mscodebase` внутри ОС.
             logger.warning(
                 f"⏸ Auto-index: в {indexer.project_path} нет маркеров проекта — "
-                f"автоиндексация пропущена. Явный вызов: "
-                f'codebase(action="index", path="project_dir").'
+                f"автоиндексация пропущена. Укажите PROJECT_PATH на корень "
+                f"реального проекта, затем intel_trigger_reindex() и "
+                f"intel_get_job_status."
             )
             return
 

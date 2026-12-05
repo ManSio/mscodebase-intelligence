@@ -579,7 +579,12 @@ class HealthReport:
                     self.warnings.append(
                         {
                             "component": "symbol_index",
-                            "message": "Символов 0 при непустом индексе — требуется переиндексация",
+                            "message": (
+                                "Символов 0 при непустом индексе — symbol-слой "
+                                "не построен. Выполните "
+                                "intel_trigger_reindex(mode='full') и дождитесь "
+                                "intel_get_job_status='completed'."
+                            ),
                         }
                     )
             except Exception as e:
@@ -922,6 +927,14 @@ class HealthReport:
                 self.metrics["search_quality_passed"] = 0
                 return
 
+            # Соглашение (2026-12-05): на корпусе < 50 чанков три фиксированных
+            # запроса статистически ничего не проверяют — на 2-файловом проекте
+            # «error handler» законно даёт 0 и health ложно уходил в degraded.
+            if 0 < eligible_seen < 50:
+                self.metrics["search_quality_skipped"] = "small_corpus"
+                self.metrics["search_quality_passed"] = 0
+                return
+
             # Разные запросы вместо трёх одинаковых (было «index file» ×3).
             queries = ["index file", "error handler", "search query"]
 
@@ -980,7 +993,9 @@ class HealthReport:
                             "message": (
                                 f"Search шаг #{i} ('{query}'): 0 реальных результатов "
                                 f"при {eligible_seen} eligible-чанков в индексе "
-                                f"({len(results)} сырых — broken collector)"
+                                f"({len(results)} сырых). Причина не определена; "
+                                f"проверьте `search_code` вручную, прежде чем "
+                                f"считать коллектор сломанным."
                             ),
                         }
                     )

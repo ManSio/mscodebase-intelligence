@@ -15,7 +15,7 @@ import asyncio
 
 import pytest
 
-from src.mcp.tools import search_tools
+from src.core.utils.grep_fallback import grep_fallback
 from src.mcp.tools.doc_tools import StaleDetectorTool
 
 
@@ -42,8 +42,8 @@ def patch_resolver(monkeypatch, fake_user_project):
 
 class TestGrepFallbackProjectRoot:
     def test_searches_resolved_project(self, patch_resolver):
-        """_grep_fallback ищет в проекте пользователя, не в каталоге __file__."""
-        out = search_tools._grep_fallback("UniqueTargetClassForGrep")
+        """grep_fallback ищет в проекте пользователя, не в каталоге __file__."""
+        out = grep_fallback("UniqueTargetClassForGrep")
         assert "target.py" in out, (
             f"grep_fallback должен искать в проекте пользователя (resolve_project_root), "
             f"а не в каталоге расширения. Результат:\n{out}"
@@ -55,7 +55,7 @@ class TestGrepFallbackProjectRoot:
         Раньше корень брался из __file__ → в dev-режиме это сам репозиторий
         MSCodeBase, и в выдачу попадали файлы вроде search_tools.py.
         """
-        out = search_tools._grep_fallback("UniqueTargetClassForGrep")
+        out = grep_fallback("UniqueTargetClassForGrep")
         assert "search_tools.py" not in out
         assert "doc_tools.py" not in out
 

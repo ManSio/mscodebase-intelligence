@@ -141,6 +141,13 @@ python install.py --print-config --client cursor
 python install.py --print-config --client zed
 ```
 
+Verify the installed build without an editor (fresh project, real index, exact
+symbol/callers/impact/search/zero, no writes into the project):
+
+```bash
+python scripts/verify_system.py        # prints VERIFY PASS/FAIL, exit code 0/1
+```
+
 Each prints one JSON object containing the interpreter, `-u -m src.main`,
 `PYTHONPATH`, `PROJECT_PATH` and `PYTHONUTF8=1`; paste it into the host's MCP
 config. Per-client copy-paste sections and the launch check

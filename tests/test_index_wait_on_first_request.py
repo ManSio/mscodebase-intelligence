@@ -142,7 +142,32 @@ def test_empty_index_hint_distinguishes_building_from_not_started():
     assert "being built" in building
     assert "progress" in building
     assert "no indexing was started" in idle
-    assert "codebase(action='index'" in idle
+    assert "intel_trigger_reindex()" in idle
+    assert "intel_get_job_status" in idle
+    assert "mode='full'" not in idle, "совет не должен Cleaning таблицу"
+    assert "codebase(action='index'" not in idle, "невалидный совет вернулся"
+
+
+def test_empty_index_hint_is_translated_in_every_locale():
+    """Новый совет обязан существовать во всех трёх локалях (ревью 2026-12-05)."""
+
+    class _Idx:
+        project_path = "{path}"  # ключ локали, не отформатированный текст
+
+    hints = [
+        MCPTool._empty_index_hint(_Idx(), {"is_reindexing": True}),
+        MCPTool._empty_index_hint(_Idx(), {}),
+    ]
+    locales_dir = Path(__file__).resolve().parent.parent / "locales"
+    for locale in ("en", "ru", "zh"):
+        data = __import__("json").loads(
+            (locales_dir / f"{locale}.json").read_text(encoding="utf-8")
+        )
+        missing = [hint for hint in hints if hint not in data]
+        assert not missing, f"{locale}: нет перевода для {missing}"
+    assert "path='project_dir'" not in (
+        locales_dir / "en.json"
+    ).read_text(encoding="utf-8")
 
 
 @pytest.mark.asyncio

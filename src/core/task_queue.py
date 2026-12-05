@@ -23,6 +23,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
+from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
 __all__ = [
@@ -61,6 +62,10 @@ class Task:
     result: Any = None
     error: Optional[str] = None
     progress: float = 0.0  # 0.0 - 1.0
+    # Terminal timer: a task that never returns must still produce a state the
+    # agent can poll. The thread itself cannot be killed; the task is marked
+    # failed and the worker slot is released.
+    timeout_sec: Optional[float] = None
 
 
 class TaskQueue:
@@ -73,10 +78,24 @@ class TaskQueue:
     - результаты хранятся не дольше _result_ttl_sec
     """
 
+    # Per-task wall-clock budgets. scan_changes used to sit "queued 0%" for
+    # 305 s behind an idle docs job and never reached a terminal state.
+    _DEFAULT_TIMEOUTS: Dict[str, float] = {
+        "scan_changes": 120.0,
+        "update_docs": 90.0,
+        "check_index_health": 30.0,
+        "improve_summaries": 60.0,
+    }
+    # Every task gets a terminal state, even a name we did not anticipate
+    # (submit_background_task / generate_chunk_summaries had no budget).
+    _DEFAULT_TIMEOUT_SEC: float = 300.0
+
     def __init__(self, max_workers: int = 2, result_ttl_sec: int = 600):
         self._queue: asyncio.Queue = None
         self._results: Dict[str, Task] = {}
-        self._executor = ThreadPoolExecutor(max_workers=max_workers)
+        self._max_workers = max(1, int(max_workers))
+        self._executor = ThreadPoolExecutor(max_workers=self._max_workers)
+        self._worker_tasks: list[asyncio.Task] = []
         self._worker_task: Optional[asyncio.Task] = None
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         # ─── Memory leak защита ───
@@ -85,14 +104,56 @@ class TaskQueue:
         self._pending_names: set = set()  # для dedup по имени
         # Защита check-then-add в submit_sync от гонки нескольких потоков
         self._submit_lock = threading.Lock()
+        # Autostart can race two submitters; workers must be created once.
+        self._start_lock = threading.Lock()
+
+    def ensure_started(self) -> bool:
+        """Start workers if an event loop is available (idempotent, sync).
+
+        create_mcp_server() runs *before* asyncio.run(), so the old
+        ``loop.create_task(start())`` silently did nothing and no worker ever
+        existed — scan_changes sat at "queued 0%" forever. Any submit now
+        guarantees a running worker set.
+        """
+        with self._start_lock:
+            if self._worker_tasks:
+                return True
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                return False
+            self._loop = loop
+            if self._queue is None:
+                self._queue = asyncio.Queue()
+            self._worker_tasks = [
+                loop.create_task(self._worker_loop())
+                for _ in range(self._max_workers)
+            ]
+            self._worker_task = self._worker_tasks[0]
+            if self._cleanup_task is None:
+                self._cleanup_task = loop.create_task(self._cleanup_loop())
+            logger.info("TaskQueue autostarted (%d workers)", self._max_workers)
+            return True
 
     async def start(self):
-        """Запускает фоновый воркер + cleanup cycle."""
-        self._queue = asyncio.Queue()
-        self._loop = asyncio.get_event_loop()
-        self._worker_task = asyncio.create_task(self._worker_loop())
-        self._cleanup_task = asyncio.create_task(self._cleanup_loop())
-        logger.info("TaskQueue запущена")
+        """Запускает воркеры + cleanup cycle (idempotent).
+
+        max_workers воркеров, а не один: одна тяжёлая задача (idle docs scan)
+        больше не блокирует scan_changes/reindex-соседей в очереди.
+        """
+        with self._start_lock:
+            if self._worker_tasks:
+                return
+            self._queue = self._queue or asyncio.Queue()
+            self._loop = asyncio.get_event_loop()
+            self._worker_tasks = [
+                asyncio.create_task(self._worker_loop())
+                for _ in range(self._max_workers)
+            ]
+            self._worker_task = self._worker_tasks[0]
+            if self._cleanup_task is None:
+                self._cleanup_task = asyncio.create_task(self._cleanup_loop())
+            logger.info("TaskQueue запущена (%d workers)", self._max_workers)
 
     async def _cleanup_loop(self):
         """Фоновый цикл очистки старых результатов."""
@@ -106,13 +167,14 @@ class TaskQueue:
                 logger.warning("exception", exc_info=True)
                 pass
     async def stop(self):
-        """Останавливает воркер + cleanup."""
-        if self._worker_task:
-            self._worker_task.cancel()
+        """Останавливает воркеры + cleanup."""
+        for worker in self._worker_tasks or ([self._worker_task] if self._worker_task else []):
+            worker.cancel()
             try:
-                await self._worker_task
-            except asyncio.CancelledError:
+                await worker
+            except (asyncio.CancelledError, Exception):  # noqa: BLE001
                 pass
+        self._worker_tasks = []
         if self._cleanup_task:
             self._cleanup_task.cancel()
             try:
@@ -128,11 +190,22 @@ class TaskQueue:
         """Проверяет, есть ли задача с таким именем в очереди/выполнении."""
         return name in self._pending_names
 
+    def pending_id(self, name: str) -> Optional[str]:
+        """id уже стоящей в очереди/выполняемой задачи с этим именем."""
+        for task_id, task in self._results.items():
+            if task.name == name and task.status in (
+                TaskStatus.QUEUED,
+                TaskStatus.RUNNING,
+            ):
+                return task_id
+        return None
+
     def submit_sync(
         self,
         name: str,
         func: Callable,
         *args,
+        timeout_sec: Optional[float] = None,
         **kwargs,
     ) -> Optional[str]:
         """Синхронно ставит задачу в очередь (для вызова из sync кода).
@@ -148,10 +221,24 @@ class TaskQueue:
         Returns:
             task_id для отслеживания или None если задача уже есть
         """
+        # Без этого очереди некому разбирать: start() из create_mcp_server()
+        # вызывался до появления event loop и молча не срабатывал.
+        if not self.ensure_started() and self._loop is None:
+            # Нет НИ работающего, ни известного loop: run_coroutine_threadsafe
+            # ушёл бы в мёртвый loop, и задача навсегда осталась бы "queued"
+            # (red-team I4-R1A). Если _loop уже известен (submit из потока
+            # работающего сервера), путь остаётся прежним — там вызов легален.
+            logger.warning("Задача не поставлена (нет event loop): %s", name)
+            return None
+
         # ─── Dedup: не сабмитим если уже есть такая задача (check+add атомарно) ───
         with self._submit_lock:
             if name in self._pending_names:
-                logger.debug(f"Задача уже в очереди: {name}")
+                # Contract kept: None means "not enqueued". Callers that need
+                # the running id can ask pending_id(name) explicitly.
+                logger.debug(
+                    "Задача уже в очереди: %s [%s]", name, self.pending_id(name)
+                )
                 return None
 
             task_id = str(uuid.uuid4())[:8]
@@ -161,6 +248,11 @@ class TaskQueue:
                 func=func,
                 args=args,
                 kwargs=kwargs,
+                timeout_sec=(
+                    self._DEFAULT_TIMEOUTS.get(name, self._DEFAULT_TIMEOUT_SEC)
+                    if timeout_sec is None
+                    else float(timeout_sec)
+                ),
             )
             self._results[task_id] = task
             self._pending_names.add(name)
@@ -190,6 +282,7 @@ class TaskQueue:
         name: str,
         func: Callable,
         *args,
+        timeout_sec: Optional[float] = None,
         **kwargs,
     ) -> Optional[str]:
         """Асинхронно ставит задачу в очередь.
@@ -205,6 +298,8 @@ class TaskQueue:
         Returns:
             task_id для отслеживания или None если задача уже есть
         """
+        self.ensure_started()
+
         # ─── Dedup: не сабмитим если уже есть такая задача ───
         if name in self._pending_names:
             logger.debug(f"Задача уже в очереди: {name}")
@@ -217,6 +312,11 @@ class TaskQueue:
             func=func,
             args=args,
             kwargs=kwargs,
+            timeout_sec=(
+                self._DEFAULT_TIMEOUTS.get(name, self._DEFAULT_TIMEOUT_SEC)
+                if timeout_sec is None
+                else float(timeout_sec)
+            ),
         )
         self._results[task_id] = task
         self._pending_names.add(name)
@@ -267,17 +367,43 @@ class TaskQueue:
         task.progress = 0.1
 
         try:
+            # Снимаем func/args/kwargs ОДНОВРЕМЕННО: `finally` обнуляет их при
+            # таймауте, а поток executora может только стартовать (red-team
+            # I4-R5A). Поток получает снимок по значению, а не живой объект.
+            func = task.func
+            args = tuple(task.args)
+            kwargs = dict(task.kwargs)
+            if func is None:
+                task.status = TaskStatus.FAILED
+                task.error = "Task has no callable"
+                return
             # Запускаем синхронную функцию в пуле потоков
             loop = asyncio.get_event_loop()
-            result = await loop.run_in_executor(
+            future = loop.run_in_executor(
                 self._executor,
                 self._run_sync_task,
                 task,
+                func,
+                args,
+                kwargs,
             )
+            if task.timeout_sec:
+                result = await asyncio.wait_for(future, timeout=float(task.timeout_sec))
+            else:
+                result = await future
             task.result = result
             task.status = TaskStatus.COMPLETED
             task.progress = 1.0
             logger.info(f"Задача завершена: {task.name} [{task.id}]")
+
+        except (asyncio.TimeoutError, TimeoutError):
+            task.status = TaskStatus.FAILED
+            task.error = (
+                f"Task '{task.name}' timed out after "
+                f"{float(task.timeout_sec or 0):.0f}s. The worker was released; "
+                "the underlying thread may still be finishing."
+            )
+            logger.warning("%s [%s]", task.error, task.id)
 
         except Exception as e:
             task.status = TaskStatus.FAILED
@@ -297,12 +423,17 @@ class TaskQueue:
                 task.args = ()
                 task.kwargs = {}
 
-    def _run_sync_task(self, task: Task):
-        """Обёртка для выполнения синхронной задачи."""
-        # Добавляем progress callback если функция поддерживает
-        if "progress_callback" in task.func.__code__.co_varnames:
-            task.kwargs["progress_callback"] = lambda p: setattr(task, "progress", p)
-        return task.func(*task.args, **task.kwargs)
+    def _run_sync_task(self, task: Task, func: Callable, args: tuple, kwargs: dict):
+        """Выполняет задачу на снимке аргументов, снятом до таймаута."""
+        if func is None:
+            return None
+        try:
+            varnames = func.__code__.co_varnames
+        except AttributeError:
+            varnames = ()
+        if "progress_callback" in varnames:
+            kwargs["progress_callback"] = lambda p: setattr(task, "progress", p)
+        return func(*args, **kwargs)
 
     def cleanup_old_results(self, max_age_minutes: int = 30):
         """Очищает старые результаты."""
@@ -395,15 +526,27 @@ def _check_index_health():
 
 
 def _update_docs_if_stale():
-    """Проверяет и обновляет документацию, если устарела (preemptible)."""
+    """Проверяет и обновляет документацию активного проекта (preemptible).
+
+    Раньше обновлялся ``"."`` — это мог быть каталог установки или чужой
+    проект, и тяжёлый rglob забивал единственный worker очереди (scan_changes
+    стоял queued 305 с). Теперь: только активный проект и только при явном
+    opt-in (MSCODEBASE_AUTODOC=1 / маркер), иначе — no-op.
+    """
     try:
-        from src.core.auto_doc_updater import AutoDocUpdater
+        from src.core.auto_doc_updater import AutoDocUpdater, autodoc_allowed
+        from src.core.project_resolution import resolve_project_root
+
+        root = Path(resolve_project_root())
+        if not autodoc_allowed(root):
+            logger.debug("[Idle] docs skipped: %s is not an opted-in workspace", root)
+            return
 
         updater = AutoDocUpdater()
-        status = updater.check_staleness(".")
+        status = updater.check_staleness(str(root))
         if "⚠️" in status:
-            logger.info("[Idle] docs stale, updating...")
-            result = updater.update_all(".")
+            logger.info("[Idle] docs stale, updating %s...", root)
+            result = updater.update_all(str(root))
             logger.info("[Idle] docs updated:\n%s", result)
         else:
             logger.debug("[Idle] docs fresh")
