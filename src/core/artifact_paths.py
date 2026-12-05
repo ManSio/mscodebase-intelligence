@@ -165,12 +165,25 @@ def get_data_root() -> Path:
     2. BASE_INDEX_DIR (абсолютный) — legacy override для обратной совместимости.
     3. Платформенный default: %LOCALAPPDATA%/mscodebase | ~/.cache/mscodebase.
     """
+    # Guard (red-team round 3, I2-03e): an env override must not redirect the
+    # data root into an OS/system directory — the same class as the chunk-DB
+    # override guard in chunk_store.get_chunks_db_path.
+    from src.core.utils.path_safety import is_forbidden_root
+
     env = os.getenv("MSCODEBASE_DATA_DIR", "").strip()
     if env:
+        if is_forbidden_root(env):
+            raise ValueError(
+                f"refusing MSCODEBASE_DATA_DIR under a system directory: {env}"
+            )
         return _ensure_data_root(Path(env).expanduser())
 
     legacy = os.getenv("BASE_INDEX_DIR", "").strip()
     if legacy and Path(legacy).is_absolute():
+        if is_forbidden_root(legacy):
+            raise ValueError(
+                f"refusing BASE_INDEX_DIR under a system directory: {legacy}"
+            )
         return _ensure_data_root(Path(legacy).expanduser())
 
     if is_windows():

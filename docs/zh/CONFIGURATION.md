@@ -117,6 +117,7 @@
 | `MSCODEBASE_ISOLATION_GATE` | `advisory` | 图隔离的 `advisory` / `block` / `off` |
 | `MSCODEBASE_GATE_LOG` | `%TEMP%/opencode/mscodebase_gate.log` | 插件日志路径 |
 | `MSCODEBASE_PY` | `<repo>/venv/Scripts/python.exe` | 插件调用的解释器 |
+| `MSCODEBASE_AUTODOC` | 按标记文件 | 重建索引后的隐式文档刷新：`1` 开启，`0` 关闭；默认仅限含 `__mscodebase_ext__.marker` 的项目 |
 | `MSCODEBASE_AUTODOC_LEDGERS` | 关闭 | 允许 AutoDocUpdater 改写 agent 所属的台账 |
 | `MSCB_PRECOMMIT_FAST` / `MSCB_PRECOMMIT_GATE_TIMEOUT` | — / `900` | pre-commit 快捷方式与预算 |
 

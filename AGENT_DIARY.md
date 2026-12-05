@@ -10,6 +10,52 @@
 
 
 
+## 2026-12-05 (3) — красные обходы раунд-3 того же класса I5
+
+**Симптом:** red-teamour3 (42 клетки, 29 proven / 3 fails / 10 untested) нашёл обходы
+после закрытия предыдущих: (1) инкрементный вызов во время очистки `full` создавал
+job до установки `_reindex_job_id` и проглатывал запрошенный full; (2) `intel_reset_index`
+чистил таблицу под живым джобом; (3) `MSCODEBASE_DATA_DIR` обходил system-root guard.
+**Root cause:** guard ставился на отдельную ветку/отдельный env, а не на класс.
+**Fix:** один `_reindex_trigger_lock` на обе ветви `trigger_reindex` и на reset;
+проверка активного job перед wipe; env-корень данных проверяется так же, как
+`MSCODEBASE_CHUNKS_DB`. Guard: `test_both_reindex_routes_share_one_lock`,
+`test_reset_index_refuses_under_active_job`, `test_data_dir_env_cannot_point_into_system_root`
++ 5 мутаций раунд-2 и targeted 52/52.
+
+## 2026-12-05 (2) — ревью/red-team фикс-сета: закрытые блокеры
+
+**Симптом:** первый полный прогон после правок — 5 failed / 3066 passed (устаревшие
+ожидания F2/F3); независимый reviewer — REJECT (1 blocker, 4 major), red-team —
+матрица 90 клеток, 29 fails. Обход повторно нашёл тот же класс, что и F5.
+**Root cause:** guard `db_path.is_file()` был добавлен только в 6 из 10 read-методов
+`chunk_store`; `finally` таймаута обнулял `args/kwargs` до старта потока executora;
+проверка активного джоба и очистка таблицы были вне общего лока; совет на пустом
+индексе звал деструктивный `mode='full'`.
+**Fix:** 4 недостающих read-guard + env-путь тоже проверяется на system root;
+снапшок `func/args/kwargs` по значению; отдельный `_reindex_trigger_lock` вокруг
+check→clear→create и учёт `pending/queued`; совет — безопасный `intel_trigger_reindex()`;
+локали EN/RU/ZH синхронны; `grep_fallback` получает явный root и не даёт证据 на
+здоровом индексе. **P-107** (read создаёт БД в чужом проекте, рецидив F5), **P-108**
+(мутабельные аргументы задачи после таймаута).
+**Guard:** 35/target зелёных, 5 мутаций красных с побайтовым restore, полный suite
+в `full_pytest_final4.out`; `ruff`/`diff --check` зелёные.
+
+## 2026-12-05 — e2e-аудит: lifecycle, exact ranking, no foreign writes
+
+**Симптом:** свежий data-dir оставлял symbols=0; `scan_changes` 305 с queued;
+`bootstrap_pipeline` 600 с; пустой поиск 9.7 с; `docs/` и `.mscodebase` в чужом
+проекте; `search_code` ставил `_ensure_started` выше `ensure_started` и дублировал.
+**Root cause:** hash-skip без проверки graph; `TaskQueue.start()` до event loop;
+pytest без preflight; grep-fallback на каждый ноль; implicit autodoc/ledger;
+`ql in sym_l` и сырой ключ дедупа.
+**Fix:** force parse при пустом graph; автостарт/воркеры/таймауты задач;
+preflight + 120 с; fallback только для пустого store; opt-in autodoc; ledger в
+data root; exact-definition boost + normalized dedupe; `refresh` вместо
+`acquire` в heartbeat.
+**Guard:** 4 mutation-red теста, 3060 pytest green, live snapshot: первый
+`task_queue.py:107`, 0 дублей, zero 13 мс; express `symbols 0 → 397`.
+
 ## 2026-11-26 — benchmark-строка не несла backend (комментарий @sudokat_)
 
 **Симптом:** `--resume` мог сшить строки, измеренные при разных backend'ах, если

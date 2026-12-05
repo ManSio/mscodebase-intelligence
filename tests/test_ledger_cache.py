@@ -44,6 +44,24 @@ def test_second_run_is_served_from_cache(tmp_path, monkeypatch):
     assert second["discrepancies"] == 0
 
 
+def test_no_diary_does_not_create_project_artifacts(tmp_path, monkeypatch):
+    """Foreign workspace: no AGENT_DIARY.md → no .mscodebase, no verification."""
+    monkeypatch.setattr(verify, "ROOT", tmp_path)
+    monkeypatch.setattr(verify, "DIARY", tmp_path / "AGENT_DIARY.md")
+    called = {"n": 0}
+    monkeypatch.setattr(
+        verify, "run_verification", lambda entries: called.__setitem__("n", 1)
+    )
+
+    result = verify.run_contradiction_ledger()
+
+    assert result.get("skipped")
+    assert called["n"] == 0, "no diary → nothing to verify"
+    assert not (tmp_path / ".mscodebase").exists(), (
+        "startup ledger must not write into a foreign project"
+    )
+
+
 def test_diary_change_invalidates_cache(tmp_path, monkeypatch):
     diary, calls = _setup(tmp_path, monkeypatch)
 

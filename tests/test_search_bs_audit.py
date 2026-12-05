@@ -19,6 +19,7 @@ import pytest
 from src.core.indexing.index_parser import IndexParser, _has_code_lines
 from src.core.indexing.parser import CodeParser
 from src.core.search.engine import (
+    _IDENTIFIER_QUERY_RE,
     Searcher,
     _boost_exact_name_matches,
     _dedupe_by_symbol,
@@ -184,6 +185,18 @@ def test_bs4_boost_exact_name_beats_dense_garbage():
     assert boosted[0]["final_score"] > boosted[1]["final_score"]
 
 
+def test_boost_is_not_applied_twice():
+    """Повторный вызов не должен умножать score на 100 второй раз."""
+    hit = {
+        "text": "def get_db():\n    return conn\n",
+        "metadata": {"file": "src/database.py", "symbol_name": "get_db"},
+        "final_score": 0.016,
+    }
+    once = _boost_exact_name_matches([dict(hit)], "get_db")
+    twice = _boost_exact_name_matches(once, "get_db")
+    assert twice[0]["final_score"] == once[0]["final_score"] == 1.6
+
+
 def test_bs4_doc_quoting_symbol_does_not_beat_code():
     """Вариант A (2026-08-17): doc-чанк, цитирующий символ, не вытесняет сам код.
 
@@ -265,6 +278,101 @@ def test_bs2_boost_skips_semantic_phrase():
     out = _boost_exact_name_matches(r, "финансовый отчёт инструктора за неделю")
     assert out[0]["final_score"] == 0.1  # не тронут
     assert "exact_name_boost" not in out[0]
+
+
+def test_substring_symbol_does_not_get_exact_boost():
+    """`_ensure_started` must not be treated as exact for `ensure_started`.
+
+    Live trial 2026-12-05: the LSP helper ranked above the real
+    TaskQueue.ensure_started because `ql in sym_l` was used as "exact".
+    """
+    lsp = {
+        "text": "async def _ensure_started(self) -> bool:\n    ...\n",
+        "metadata": {
+            "file": "src/core/lsp_client.py",
+            "symbol_name": "_ensure_started",
+        },
+        "final_score": 0.9,
+    }
+    exact = {
+        "text": "def ensure_started(self) -> bool:\n    ...\n",
+        "metadata": {
+            "file": "src/core/task_queue.py",
+            "symbol_name": "TaskQueue.ensure_started",
+        },
+        "final_score": 0.1,
+    }
+
+    out = _boost_exact_name_matches([lsp, exact], "ensure_started")
+
+    assert out[0]["metadata"]["file"] == "src/core/task_queue.py"
+    assert out[0].get("exact_name_boost") is True
+    assert "exact_name_boost" not in out[1]
+
+
+def test_dotted_identifier_is_an_exact_query():
+    """`TaskQueue.ensure_started` must reach the exact-definition boost."""
+    assert _IDENTIFIER_QUERY_RE.match("TaskQueue.ensure_started")
+    assert not _IDENTIFIER_QUERY_RE.match("why does ensure_started fail")
+
+
+def test_body_chunk_does_not_beat_definition():
+    """Definition-first is structural, not score-first.
+
+    A body chunk with the same symbol name may have a higher score; the chunk
+    that actually contains `def ensure_started` must still lead.
+    """
+    body = {
+        "text": "return self.ensure_started()\n",
+        "metadata": {
+            "file": "src/core/task_queue.py",
+            "symbol_name": "ensure_started",
+            "start_line": 120,
+            "end_line": 130,
+        },
+        "final_score": 0.9,
+    }
+    definition = {
+        "text": "def ensure_started(self) -> bool:\n    ...\n",
+        "metadata": {
+            "file": "src/core/task_queue.py",
+            "symbol_name": "ensure_started",
+            "start_line": 107,
+            "end_line": 115,
+        },
+        "final_score": 0.1,
+    }
+
+    out = _boost_exact_name_matches([body, definition], "ensure_started")
+
+    assert out[0] is definition
+    assert out[0].get("exact_name_boost") is True
+    assert "exact_name_boost" not in out[1]
+
+
+def test_bs2_dedupe_qualified_and_bare_symbol():
+    """One chunk may arrive as `ensure_started` and `TaskQueue.ensure_started`."""
+    bare = {
+        "text": "def ensure_started(self):\n    ...\n",
+        "metadata": {
+            "file": "src/core/task_queue.py",
+            "symbol_name": "ensure_started",
+        },
+        "final_score": 0.01,
+    }
+    qualified = {
+        "text": "def ensure_started(self):\n    ...\n",
+        "metadata": {
+            "file": "src\\core\\task_queue.py",
+            "symbol_name": "TaskQueue.ensure_started",
+        },
+        "final_score": 0.02,
+    }
+
+    out = _dedupe_by_symbol([bare, qualified])
+
+    assert len(out) == 1
+    assert out[0]["final_score"] == 0.02
 
 
 def test_bs2_dedupe_same_symbol_keeps_best():

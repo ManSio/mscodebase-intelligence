@@ -33,6 +33,28 @@ def _generate_unique_db_path(project_path: Path) -> Path:
     return get_db_path(project_path)
 
 
+def _symbol_layer_is_empty(symbol_index) -> bool:
+    """True when the persisted symbol layer has no nodes.
+
+    Used by the text-only path to decide whether the chunk hash-skip may skip
+    parsing. A non-int/unknown answer is treated as "not empty" so a mocked or
+    degraded symbol index cannot trigger a surprise full reparse.
+    """
+    if symbol_index is None:
+        return False
+    try:
+        if hasattr(symbol_index, "get_symbol_count"):
+            count = symbol_index.get_symbol_count()
+            if isinstance(count, int):
+                return count == 0
+        graph = getattr(symbol_index, "graph", None)
+        if graph is not None and hasattr(graph, "count_nodes"):
+            return int(graph.count_nodes()) == 0
+    except Exception as exc:  # noqa: BLE001 — диагностика не должна ронять индекс
+        logger.debug(f"[text-index] symbol layer probe failed: {exc}")
+    return False
+
+
 class Indexer(IndexerTableMixin):
     def __init__(
         self,
@@ -953,6 +975,7 @@ class Indexer(IndexerTableMixin):
         project_path: Path,
         progress_callback: Optional[Callable] = None,
         phase_callback: Optional[Callable] = None,
+        force_rebuild: bool = False,
     ) -> int:
         """Полная индексация проекта (делегировано IndexProjectRunner)."""
         # P0-1 (аудит 2026-12-03, B1 ревью): полная индексация пишет в тот же
@@ -987,7 +1010,10 @@ class Indexer(IndexerTableMixin):
                 "(no embeddings; chunks + graph only)."
             )
             return self._index_text_only_project(
-                project_path, progress_callback, phase_callback
+                project_path,
+                progress_callback,
+                phase_callback,
+                force_rebuild=force_rebuild,
             )
 
         res = self._project_runner.run(
@@ -1025,12 +1051,18 @@ class Indexer(IndexerTableMixin):
         project_path: Path,
         progress_callback: Optional[Callable] = None,
         phase_callback: Optional[Callable] = None,
+        force_rebuild: bool = False,
     ) -> int:
         """Phase 3: полная индексация без эмбеддингов (SQLite/FTS5 + AST-граф).
 
         Вызывается из index_project(), когда dense_off=true. Возвращает число
         файлов, у которых записаны чанки. Инкрементальная индексация
         (notify_change) продолжает работать независимо.
+
+        force_rebuild=True (mode='full') отключает hash-skip. Это же происходит
+        автоматически, когда symbol-слой пуст: иначе свежий data-dir над уже
+        проиндексированным проектом пропускал все файлы по hash из chunks.db и
+        оставлял graph.db пустым при статусе job='completed' (F1, 2026-12-05).
 
         Прогресс: отдаётся в progress_callback(current, done, total, phase) —
         иначе UI висит на 10% весь прогон (наблюдение 2026-11-07).
@@ -1050,7 +1082,34 @@ class Indexer(IndexerTableMixin):
                 files.append(full_path)
         total = len(files)
 
+        # A full reindex request may arrive as an attribute (so indexers with
+        # the two-argument index_project signature keep working) or as the
+        # explicit argument. Consume it once.
+        force_rebuild = bool(
+            force_rebuild or getattr(self, "_force_text_rebuild", False)
+        )
+        try:
+            self._force_text_rebuild = False
+        except Exception:  # noqa: BLE001 — optional hint
+            pass
+
+        # F1: hash-skip is valid only when the symbol layer is already built.
+        # With an empty graph, "unchanged chunks" means "symbols were never
+        # parsed", so every file must be parsed again.
+        _symbol_layer_empty = _symbol_layer_is_empty(
+            getattr(self, "_symbol_index", None)
+        )
+        _force_parse = bool(force_rebuild or _symbol_layer_empty)
+        if _force_parse:
+            logger.info(
+                "[text-index] symbol rebuild forced (full=%s, symbols_empty=%s): "
+                "hash-skip disabled",
+                force_rebuild,
+                _symbol_layer_empty,
+            )
+
         files_indexed = 0
+        symbols_parsed = 0
         errors = 0
         from contextlib import nullcontext as _nullcontext
         seen: set[str] = set()
@@ -1091,7 +1150,7 @@ class Indexer(IndexerTableMixin):
             # Без этой проверки полная индексация заново писала ВСЕ чанки на
             # каждом вызове (index_project дважды подряд → count=4, а не 0;
             # тест tests/test_integration.py::test_incremental_indexing).
-            if self._chunk_store is not None:
+            if self._chunk_store is not None and not _force_parse:
                 try:
                     if self._chunk_store.file_hash(rel) == current_hash:
                         _report(rel, idx, "skipped")
@@ -1124,6 +1183,15 @@ class Indexer(IndexerTableMixin):
                 _report(rel, idx, "parsing")
                 continue
             if parsed and parsed.get("skip_vectors"):
+                # Postcondition evidence: definitions were actually parsed in
+                # this run, so an empty graph after save is a failure, not an
+                # honest docs-only corpus (red-team 2026-12-05, A2).
+                try:
+                    _ast = parsed.get("_ast_symbols")
+                    if isinstance(_ast, tuple) and len(_ast) > 1 and _ast[1]:
+                        symbols_parsed += len(_ast[1])
+                except Exception:  # noqa: BLE001 — evidence is best-effort
+                    pass
                 records = self._db_writer.write_text_records(parsed)
                 if records:
                     files_indexed += 1
@@ -1160,6 +1228,19 @@ class Indexer(IndexerTableMixin):
                 logger.warning("[text-index] save_symbol_index вернул False")
         except Exception as _sym_err:  # noqa: BLE001 — индексация чанков важнее
             logger.warning(f"[text-index] save_symbol_index failed: {_sym_err}")
+
+        # Postcondition: if definitions were parsed but the persisted symbol
+        # layer is still empty, the job must fail — not report `completed`.
+        if symbols_parsed and self._symbol_index is not None:
+            try:
+                _saved_symbols = self._symbol_index.get_symbol_count()
+            except Exception:  # noqa: BLE001 — diagnostic must not mask the error
+                _saved_symbols = -1
+            if _saved_symbols == 0:
+                raise RuntimeError(
+                    f"text-index: parsed {symbols_parsed} definitions but the "
+                    f"symbol layer is empty after save"
+                )
 
         # Тихая катастрофа: если ни один файл не обработан, «done: 0 files» —
         # это не успех. Так выглядел баг с nullcontext (2026-11-17): job

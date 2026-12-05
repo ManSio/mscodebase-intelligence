@@ -1,0 +1,83 @@
+{
+ "path": "D:\\Project\\_forks\\_clew_baseline",
+ "base": "D:\\Project",
+ "has_git": false,
+ "markers": [
+  "package.json"
+ ],
+ "files": 239,
+ "py": 0,
+ "js": 113,
+ "rs": 0,
+ "slug": "107d4da0a8",
+ "probe": {
+  "symbol": "handler",
+  "file": "D:\\Project\\_forks\\_clew_baseline\\api\\badge.js",
+  "rel": "api/badge.js",
+  "line": 9,
+  "lang": "js"
+ },
+ "run_a": {
+  "full": {
+   "seconds": 5.7,
+   "terminal": true,
+   "status": "✅ **Job 8214075a** — Complete    [███████████████] `100%`    Статус: `completed`    Прогресс: Complete ",
+   "job": "8214075a"
+  },
+  "health": {
+   "chunks": 527,
+   "symbols": 920,
+   "health": "healthy"
+  },
+  "symbol_excerpt": "🔍 **handler** — 1 defs, 1 callers, 0 callees |  | 📄 Definition: `D:/Project/_forks/_clew_baseline/api/badge.js` line 9 |  | ⬆️ **Called from:** |    • `fakeFetch` → D:/Project/_forks/_clew_baseline/tests/jev.test.js:27 |  |  | 💡 **next_step:** используйте `impact_analysis` для оценки blast radiu",
+  "symbol_found": true,
+  "search_hit": true,
+  "impact_ok": true,
+  "zero_ms": 41,
+  "zero_clean": true,
+  "scan": {
+   "reply": "✅ **Completed** (4ms)   • task id:  e4974227   • already running:  ✗   • project:  _clew_baseline   • message:  ✅ Background scan started. Task ID: e4974227   •",
+   "terminal": true,
+   "seconds": 11.9,
+   "status": "📋 Task: scan_changes   ID: e4974227   Status: completed   Progress: 100%   Result: ✅ Scan complete: _clew_baseline   • Files updated: 0   • Embedder: llama_cpp "
+  },
+  "docs_written": false,
+  "mscodebase_created": false
+ },
+ "run_a_seconds": 22.7,
+ "run_b": {
+  "full": {
+   "seconds": 4.6,
+   "terminal": true,
+   "status": "✅ **Job 0235698b** — Complete    [███████████████] `100%`    Статус: `completed`    Прогресс: Complete ",
+   "job": "0235698b"
+  },
+  "health": {
+   "chunks": 527,
+   "symbols": 920,
+   "health": "healthy"
+  },
+  "symbol_excerpt": "🔍 **handler** — 1 defs, 1 callers, 0 callees |  | 📄 Definition: `D:/Project/_forks/_clew_baseline/api/badge.js` line 9 |  | ⬆️ **Called from:** |    • `fakeFetch` → D:/Project/_forks/_clew_baseline/tests/jev.test.js:27 |  |  | 💡 **next_step:** используйте `impact_analysis` для оценки blast radiu",
+  "symbol_found": true,
+  "search_hit": true,
+  "impact_ok": true,
+  "zero_ms": 37,
+  "zero_clean": true,
+  "docs_written": false,
+  "mscodebase_created": false
+ },
+ "checks": {
+  "index_terminal": true,
+  "chunks": true,
+  "symbol_found": true,
+  "search_hit": true,
+  "impact_ok": true,
+  "zero_clean": true,
+  "zero_fast": true,
+  "no_docs_write": true,
+  "no_mscodebase": true,
+  "f1_symbols_after_fresh_data": true,
+  "scan_terminal": true
+ },
+ "pass": true
+}

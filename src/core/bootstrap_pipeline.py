@@ -23,6 +23,7 @@ Windows: subprocess через Popen(stdout=PIPE, stderr=DEVNULL) + communicate
 
 from __future__ import annotations
 
+import logging
 import os
 import subprocess
 import sys
@@ -38,7 +39,11 @@ from src.core.bootstrap_entities import (
 )
 from src.core.bootstrap_tests import TestsBootstrapStats, build_tests_edges
 
-DEFAULT_TRACE_TIMEOUT = float(os.environ.get("MSCODEBASE_BOOTSTRAP_TRACE_TIMEOUT", "600.0"))
+logger = logging.getLogger(__name__)
+
+# 600 s equalled a typical MCP client timeout: the tool never got to return a
+# terminal status (express run, 2026-12-05: TimeoutError at 599.99 s).
+DEFAULT_TRACE_TIMEOUT = float(os.environ.get("MSCODEBASE_BOOTSTRAP_TRACE_TIMEOUT", "120.0"))
 
 
 @dataclass
@@ -58,6 +63,9 @@ class BootstrapPipelineStats:
     trace_file: Optional[str] = None
     pytest_exit_code: Optional[int] = None
     trace_seconds: float = 0.0
+    # Why pytest was not run (no Python tests, src root missing). Without it a
+    # 0/0 report looked like a successful empty run.
+    skip_reason: Optional[str] = None
     graph: TestsBootstrapStats = field(default_factory=TestsBootstrapStats)
 
     def as_dict(self) -> Dict:
@@ -73,6 +81,7 @@ class BootstrapPipelineStats:
                 "trace_file": self.trace_file,
                 "pytest_exit_code": self.pytest_exit_code,
                 "trace_seconds": round(self.trace_seconds, 1),
+                "skip_reason": self.skip_reason,
             },
             "graph": self.graph.as_dict(),
         }
@@ -177,6 +186,28 @@ def _run_trace(
     return proc.returncode, elapsed
 
 
+_BOOTSTRAP_SKIP_DIRS = {
+    ".git", ".mscodebase", "__pycache__", "node_modules", "venv", ".venv",
+    "site-packages", "dist", "build", ".tox", ".mypy_cache", ".pytest_cache",
+}
+
+
+def _has_python_tests(root: Path) -> bool:
+    """True if the project has pytest-discoverable Python tests.
+
+    Cheap os.walk instead of ``rglob``: on a JS clone with node_modules the walk
+    itself must not become the thing that times out.
+    """
+    for dirpath, dirnames, filenames in os.walk(str(root)):
+        dirnames[:] = [d for d in dirnames if d not in _BOOTSTRAP_SKIP_DIRS]
+        for name in filenames:
+            if name.endswith("_test.py") or (
+                name.startswith("test_") and name.endswith(".py")
+            ):
+                return True
+    return False
+
+
 def run_bootstrap_pipeline(
     project_root: Path,
     src_dir: Optional[Path] = None,
@@ -192,7 +223,7 @@ def run_bootstrap_pipeline(
         graph_path: целевой PropertyGraph (default get_graph_db_path(project_root)).
         extra_pytest_args: дополнительные аргументы pytest (например
             ['-k', 'smoke', '-x']); передаются ПОСЛЕ пути и -p.
-        trace_timeout: таймаут на прогон pytest в секундах (default 600).
+        trace_timeout: таймаут на прогон pytest в секундах (default 120).
 
     Returns:
         BootstrapPipelineStats (JSON-сериализуемый через as_dict()).
@@ -205,10 +236,21 @@ def run_bootstrap_pipeline(
     src_root = resolve_src_root(root, src_dir)
     stats.src_root = str(src_root) if src_root else None
     if src_root is None:
+        stats.skip_reason = "no Python source root detected (set src_dir explicitly)"
+        logger.info("[bootstrap] %s", stats.skip_reason)
         return stats
 
     stats.entities = detect_entities(root, src_dir=src_root)
 
+    # Preflight: pytest only makes sense when Python tests exist. On a JS/Rust
+    # corpus this used to collect for the whole trace timeout (600 s) and the
+    # client timed out before any terminal status was returned.
+    if not _has_python_tests(root):
+        stats.skip_reason = (
+            "no Python tests found (test_*.py / *_test.py); pytest trace skipped"
+        )
+        logger.info("[bootstrap] %s", stats.skip_reason)
+        return stats
 
     trace_out = Path(
         tempfile.gettempdir()
@@ -225,6 +267,7 @@ def run_bootstrap_pipeline(
     stats.trace_seconds = seconds
 
     if not trace_out.exists():
+        stats.skip_reason = "pytest produced no trace file (see pytest_exit_code)"
         return stats
 
     stats.trace_file = str(trace_out)

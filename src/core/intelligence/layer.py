@@ -191,6 +191,10 @@ class ProjectIntelligenceLayer:
         # terminalised as failed and recorded to the ledger (zombie guard).
         self._reindex_last_progress_ts: float = 0.0
         self._reindex_lock = asyncio.Lock()
+        # Separate lock for the check→clear→create section of `full` reindex:
+        # trigger_async_reindex takes _reindex_lock, so reusing it would
+        # self-deadlock (red-team I5-R5A, 2026-12-05).
+        self._reindex_trigger_lock = asyncio.Lock()
         # Единый threading.Lock для sync+async записи в IntelligenceStore
         # (asyncio.Lock не защищает от sync-доступа — см. P2-4 audit).
         self._write_lock = threading.Lock()
@@ -746,7 +750,7 @@ class ProjectIntelligenceLayer:
     # БЛОК Reindex (Фоновая переиндексация)
     # -----------------------------------------------------------------
 
-    async def trigger_async_reindex(self) -> str:
+    async def trigger_async_reindex(self, force_rebuild: bool = False) -> str:
         """Двухфазная операция: запускает асинхронную переиндексацию.
 
         Предотвращает конкурентные вызовы: если reindex уже запущен,
@@ -759,7 +763,10 @@ class ProjectIntelligenceLayer:
             # Если reindex уже запущен — возвращаем существующий job_id
             if self._reindex_job_id:
                 existing = job_manager.get_job(self._reindex_job_id)
-                if existing and existing.status == "running":
+                if existing and existing.status in ("pending", "queued", "running"):
+                    # A pending job already owns the index: a second trigger
+                    # (including incremental) must not create another one
+                    # (red-team round 2, I5-R03).
                     logger.info(
                         f"Reindex уже запущен: {self._reindex_job_id}, возвращаем существующий"
                     )
@@ -829,7 +836,10 @@ class ProjectIntelligenceLayer:
                         current_file, files_done, files_total, phase
                     ):
                         self._reindex_last_progress_ts = time.time()
-                        embedder_lease.acquire(os.getpid(), "reindex")
+                        # Heartbeat only: acquire() was already called once at
+                        # job start, release() runs once in finally. Calling
+                        # acquire() here leaked one ref-count per progress tick.
+                        embedder_lease.refresh(os.getpid())
                         # Фиксируем переход фазы: записываем длительность предыдущей
                         if _phase_seen[0] is not None and phase != _phase_seen[0]:
                             _record_phase_duration(_phase_seen[0])
@@ -848,6 +858,13 @@ class ProjectIntelligenceLayer:
                             else:
                                 job.progress = round(0.1 + ratio * 0.7, 2)
 
+                    # Pass the rebuild request as an attribute: third-party /
+                    # test indexers implement the two-argument index_project
+                    # signature and must not break on a new keyword.
+                    try:
+                        setattr(self.indexer, "_force_text_rebuild", force_rebuild)
+                    except Exception:  # noqa: BLE001 — best-effort hint
+                        pass
                     future = loop.run_in_executor(
                         None,
                         self.indexer.index_project,
@@ -922,16 +939,28 @@ class ProjectIntelligenceLayer:
                 # Фикс: asyncio.to_thread (как run_full_diagnostic в intel_predict_root_cause)
                 # + wait_for(300) — loop свободен, документы обновляются в фоне.
                 try:
-                    from src.core.auto_doc_updater import AutoDocUpdater
-
-                    updater = AutoDocUpdater()
-                    doc_result = await asyncio.wait_for(
-                        asyncio.to_thread(
-                            updater.update_all, str(self.project_path)
-                        ),
-                        timeout=300,
+                    from src.core.auto_doc_updater import (
+                        AutoDocUpdater,
+                        autodoc_allowed,
                     )
-                    logger.info("Auto-doc after reindex:\n%s", doc_result)
+
+                    if not autodoc_allowed(self.project_path):
+                        # F5 (2026-12-05): reindexing a foreign clone wrote
+                        # docs/generated/MODULE_INDEX.md (59 KB) into it.
+                        logger.info(
+                            "Auto-doc after reindex skipped: %s is not an "
+                            "opted-in workspace (MSCODEBASE_AUTODOC=1)",
+                            self.project_path,
+                        )
+                    else:
+                        updater = AutoDocUpdater()
+                        doc_result = await asyncio.wait_for(
+                            asyncio.to_thread(
+                                updater.update_all, str(self.project_path)
+                            ),
+                            timeout=300,
+                        )
+                        logger.info("Auto-doc after reindex:\n%s", doc_result)
                 except asyncio.TimeoutError:
                     logger.warning("Auto-doc after reindex timed out (300s) — пропущено")
                 except Exception as doc_e:  # noqa: BLE001 — фоновая задача не роняет индексацию
@@ -987,10 +1016,14 @@ class ProjectIntelligenceLayer:
         return job_id
 
     def get_active_reindex_job_id(self) -> Optional[str]:
-        """Возвращает ID активного reindex job'а или None."""
+        """ID активного job'а (включая pending/queued) или None.
+
+        pending-задача уже владеет таблицей: её нельзя очищать вторым full
+        (red-team I5-R5B, 2026-12-05).
+        """
         if self._reindex_job_id:
             job = job_manager.get_job(self._reindex_job_id)
-            if job and job.status == "running":
+            if job and job.status in ("pending", "queued", "running"):
                 return self._reindex_job_id
         return None
 
@@ -1025,6 +1058,32 @@ class ProjectIntelligenceLayer:
         logger.info(f"Инцидент {incident_id} записан: {component} — {symptom[:50]}...")
         return _("Incident {incident_id} stored.", incident_id=incident_id)
 
+    def _index_has_rows(self) -> bool:
+        """True, когда текстовый ИЛИ плотный индекс содержит записи.
+
+        Ошибка опроса трактуется как «неизвестно» (False), но never as
+        «индекс пуст» в ответе: решение принимает вызывающий, помечая grep
+        как поиск, а не как证据 здорового индекса.
+        """
+        indexer = getattr(self, "indexer", None)
+        chunks = getattr(indexer, "chunk_store", None)
+        try:
+            if chunks is not None and chunks.count() > 0:
+                return True
+        except Exception:  # noqa: BLE001 — опрос не должен ломать инцидент
+            pass
+        table = getattr(getattr(indexer, "db_manager", None), "table", None)
+        try:
+            if (
+                table is not None
+                and hasattr(table, "count_rows")
+                and table.count_rows() > 0
+            ):
+                return True
+        except Exception:  # noqa: BLE001 — LanceDB может быть закрыта
+            pass
+        return False
+
     async def intel_analyze_incident(self, error_message: str) -> Dict[str, Any]:
         """Анализ инцидента: ищет похожие в истории + search_code как fallback."""
         incidents = self.store.load_incidents()
@@ -1056,7 +1115,16 @@ class ProjectIntelligenceLayer:
                 # ARCH-03 (направление core←mcp): grep_fallback перенесён в core
                 # (src/core/utils/grep_fallback.py), чтобы core не импортировал mcp.
                 from src.core.utils.grep_fallback import grep_fallback as _grep_fallback
-                search_results = _grep_fallback(error_message)
+
+                # Header in grep_fallback says "index empty" — make it a fact.
+                # Check BOTH stores: a dense-only index has chunk_count=0 but
+                # is still healthy (red-team round 2, I1-R09).
+                if self._index_has_rows():
+                    search_results = ""
+                else:
+                    search_results = _grep_fallback(
+                        error_message, project_root=str(self.project_path)
+                    )
                 if search_results:
                     # Extract relevant code snippets
                     lines = search_results.strip().split("\n")[:5]
@@ -1081,7 +1149,7 @@ class ProjectIntelligenceLayer:
                                         "root_cause": f"Found in code: {parts[0]}:{parts[1]}",
                                         "fix": "See code reference above",
                                         "match_score": 0.5,
-                                        "source": "search_code",
+                                        "source": "grep_fallback",
                                     }
                                 )
             except Exception:

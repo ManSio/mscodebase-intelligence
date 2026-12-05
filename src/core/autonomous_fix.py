@@ -11,6 +11,8 @@ Autonomous Fix Loop — автоматическое исправление ош
 
 import asyncio
 import logging
+import os
+import subprocess
 import sys
 import time
 from dataclasses import dataclass, field
@@ -25,6 +27,17 @@ __all__ = [
     "get_fix_loop",
 ]
 logger = logging.getLogger("autonomous_fix")
+
+
+def _hidden_kwargs() -> dict:
+    """Windows: never create a console window for a child (pythonw parent).
+
+    asyncio.create_subprocess_exec does not go through the silent_subprocess
+    Popen patch in every interpreter, so pass the flag explicitly.
+    """
+    if os.name == "nt":
+        return {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)}
+    return {}
 
 
 @dataclass
@@ -73,6 +86,7 @@ class AutonomousFixLoop:
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
                 cwd=str(self.project_path),
+                **_hidden_kwargs(),
             )
             try:
                 stdout, stderr = await asyncio.wait_for(
@@ -249,6 +263,7 @@ class AutonomousFixLoop:
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
                 cwd=str(self.project_path),
+                **_hidden_kwargs(),
             )
             stdout, stderr = await asyncio.wait_for(
                 process.communicate(),

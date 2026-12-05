@@ -20,23 +20,15 @@ def _cleanup(*pids: int) -> None:
 
 @pytest.fixture(autouse=True)
 def _clear_lease():
-    """Clear the lease file before each test for isolation."""
-    data = embedder_lease.holder()
-    if data and isinstance(data, dict):
-        for key in list(data.get("pids", {}).keys()):
-            try:
-                embedder_lease.release(int(key))
-            except (ValueError, TypeError):
-                pass
+    """Reset the shared lease file before/after each test.
+
+    release() decrements by one, so a leaked count > 1 left the file dirty and
+    every later test failed. The lease is a global temp channel; isolation
+    requires a real reset, not one decrement per PID.
+    """
+    embedder_lease._save({"pids": {}})
     yield
-    # Also clean up after
-    data = embedder_lease.holder()
-    if data and isinstance(data, dict):
-        for key in list(data.get("pids", {}).keys()):
-            try:
-                embedder_lease.release(int(key))
-            except (ValueError, TypeError):
-                pass
+    embedder_lease._save({"pids": {}})
 
 
 def test_acquire_release_increments_decrements_refcount():
@@ -99,6 +91,26 @@ def test_touch_backward_compatible():
 
     embedder_lease.touch("legacy")
     assert embedder_lease.is_active(max_age_s=300)
+
+    embedder_lease.release(pid)
+    assert not embedder_lease.is_active(max_age_s=300)
+
+
+def test_refresh_does_not_add_refcount():
+    """Progress heartbeat must not leak ref-counts (2026-12-05).
+
+    A reindex called acquire() on every progress tick while releasing once:
+    17 stray PIDs with count=102 kept the embedder "active" forever.
+    """
+    pid = 99996
+    _cleanup(pid)
+    embedder_lease.acquire(pid, "reindex")
+
+    for _ in range(50):
+        embedder_lease.refresh(pid)
+
+    data = embedder_lease.holder() or {}
+    assert data["pids"][str(pid)]["count"] == 1
 
     embedder_lease.release(pid)
     assert not embedder_lease.is_active(max_age_s=300)

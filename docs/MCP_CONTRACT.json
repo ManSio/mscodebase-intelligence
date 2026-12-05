@@ -1,6 +1,6 @@
 {
   "schema": "mscodebase-mcp-contract/v1",
-  "sha256": "73f9782672c6ce186657d18ebcd55c2e85f2a0ab728f6463dfed80b120c4a004",
+  "sha256": "34394c2470b558945585bab38c956f1a7bd190ff19ccd78955ed09798da97556",
   "tool_count": 69,
   "tools": [
     {
@@ -84,6 +84,16 @@
             "type": "string"
           },
           "kwargs": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
             "title": "Kwargs"
           },
           "project_root": {
@@ -109,9 +119,6 @@
             "title": "Trace Timeout"
           }
         },
-        "required": [
-          "kwargs"
-        ],
         "title": "executeArguments",
         "type": "object"
       },
@@ -1000,6 +1007,7 @@
             "type": "integer"
           },
           "pattern": {
+            "default": "",
             "title": "Pattern",
             "type": "string"
           },
@@ -1008,15 +1016,17 @@
             "title": "Project Root",
             "type": "string"
           },
+          "query": {
+            "default": "",
+            "title": "Query",
+            "type": "string"
+          },
           "scope": {
             "default": "code",
             "title": "Scope",
             "type": "string"
           }
         },
-        "required": [
-          "pattern"
-        ],
         "title": "executeArguments",
         "type": "object"
       },
@@ -2130,6 +2140,11 @@
             ],
             "default": null,
             "title": "Must Include"
+          },
+          "primary": {
+            "default": "",
+            "title": "Primary",
+            "type": "string"
           },
           "primary_query": {
             "default": "",

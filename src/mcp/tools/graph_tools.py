@@ -148,9 +148,11 @@ class CrossProjectDepsTool(MCPTool):
 
 
 # Допустимые action. Список закрыт: неизвестное значение — ошибка, а не
-# молчаливый GraphRAG (issue #150: `action="callers"` висел 90 с).
+# молчаливый GraphRAG. `callers` раньше был неизвестным и висел 90 с (#150);
+# теперь он реализован явно через build_call_graph, без GraphRAG-фолбэка.
 _ALLOWED_ACTIONS = (
     "query",
+    "callers",
     "cypher",
     "related",
     "path",
@@ -222,7 +224,15 @@ class GraphQueryTool(MCPTool):
         биндятся к этому проекту, иначе к активному проекту MCP-сессии.
         """
         _project_root = project_root or (kwargs or {}).get("project_root", "")
-        if action == "cypher":
+        if action == "callers":
+            # F6 (2026-12-05): get_symbol_info was the only caller lookup; an
+            # agent asking graph_query for callers got "unknown action" and had
+            # to guess. Same engine, explicit action.
+            return await self._execute_query(
+                "callers", target or name or query, kwargs,
+                project_root=_project_root,
+            )
+        elif action == "cypher":
             return await self._execute_cypher(query or target, kwargs, project_root=_project_root)
         elif action == "related":
             return await self._execute_related(target, kwargs, project_root=_project_root)
@@ -326,7 +336,34 @@ class GraphQueryTool(MCPTool):
                 "next_step": "Запустите перечисленные тесты перед коммитом изменений",
             }
 
-        known_types = "impact|feature|deps|tests"
+        if query_type.lower() in ("callers", "caller", "usages"):
+            symbol_index = getattr(engine, "symbol_index", None)
+            if symbol_index is None:
+                return {
+                    "status": "error",
+                    "action": "query",
+                    "query_type": "callers",
+                    "target": target,
+                    "message": "Symbol layer is unavailable for this project",
+                }
+            graph = symbol_index.build_call_graph(target, depth=1)
+            callers = graph.get("callers") or []
+            return {
+                "status": "ok",
+                "action": "query",
+                "query_type": "callers",
+                "target": target,
+                "count": len(callers),
+                "definition": graph.get("definition") or [],
+                "callers": callers,
+                "callees": graph.get("callees") or [],
+                "next_step": (
+                    "Откройте `file` на строке `line` через `read_live_file`; "
+                    "для полного blast radius — `impact_analysis`"
+                ),
+            }
+
+        known_types = "impact|feature|deps|tests|callers"
 
         # `find_definition` — прямое «где определён символ». Символьный индекс
         # умеет это нативно; раньше запрос отвергался как неизвестный, и агент

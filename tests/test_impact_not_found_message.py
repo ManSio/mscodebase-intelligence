@@ -15,7 +15,11 @@ def test_empty_symbol_layer_points_to_reindex():
     assert payload["status"] == "warning"
     assert "Symbol layer is empty" in payload["message"]
     assert "as_dict" in payload["message"]
-    assert "codebase(action='index'" in payload["next_step"]
+    # Regression (2026-12-05): the old advice pointed at codebase(index, path),
+    # which does not index; impact_analysis → codebase → reindex formed a loop.
+    assert "intel_trigger_reindex()" in payload["next_step"]
+    assert "mode='full'" not in payload["next_step"]
+    assert "codebase(action='index')" in payload["next_step"]
 
 
 def test_known_symbol_layer_points_to_name_lookup():

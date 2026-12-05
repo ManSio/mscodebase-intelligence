@@ -77,9 +77,9 @@
   "\n📁 **Other projects:**\n": "\n📁 **Другие проекты:**\n",
   "\n📊 **Tools:**\n": "\n📊 **Инструменты:**\n",
   "\n📅 **History (snapshots):**\n": "\n📅 **История (снэпшоты):**\n",
-  "Reindex the project: codebase(action='index', path='project_dir') — the symbol graph is built during a full index.": "Переиндексируйте проект: codebase(action='index', path='project_dir') — граф символов строится при полной индексации.",
+  "Run intel_trigger_reindex() and poll intel_get_job_status until it completes. codebase(action='index') only reports status; it does not index.": "Запустите intel_trigger_reindex() и дождитесь intel_get_job_status='completed'. codebase(action='index') только показывает статус — он не индексирует.",
   "Refine the name via `search_code` or `graph_query`": "Уточните имя символа через `search_code` или `graph_query`",
   "Symbol layer is empty: the project graph has no symbols, so '{symbol}' cannot be found.": "Символьный слой пуст: в графе проекта нет ни одного символа, поэтому '{symbol}' не может быть найден.",
   "Index is being built for {path}. Retry in a few seconds or check codebase(action='index', path='progress').": "Индекс строится для {path}. Повторите запрос через несколько секунд или проверьте codebase(action='index', path='progress').",
-  "Index is empty for {path} and no indexing was started. Run codebase(action='index', path='project_dir').": "Индекс пуст для {path}, индексация не запускалась. Запустите codebase(action='index', path='project_dir')."
+  "Index is empty for {path} and no indexing was started. Run intel_trigger_reindex() and poll intel_get_job_status until it completes.": "Индекс пуст для {path}, индексация не запускалась. Запустите intel_trigger_reindex() и проверьте статус через intel_get_job_status."
 }
