@@ -14,8 +14,8 @@ BASES = [
     Path(r"D:\Project"),
     Path(r"D:\Work"),
     Path(r"D:\Dev"),
-    Path(r"C:\Users\misha\Documents"),
-    Path(r"C:\Users\misha\source"),
+    Path(r"C:\Users\owner\Documents"),
+    Path(r"C:\Users\owner\source"),
 ]
 SKIP = {
     "node_modules", "venv", ".venv", ".git", "__pycache__", "site-packages",
