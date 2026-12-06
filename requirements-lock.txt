@@ -11,7 +11,7 @@ colorama==0.4.6
 # Verified: pyjwt 2.15.0 + cryptography 50.0.0 RS256 roundtrip + import mcp ok.
 cryptography==50.0.0
 deprecation==2.1.0
-filelock==4.2.1
+filelock==4.3.0
 flatbuffers==25.12.19
 fsspec==2026.6.0
 h11==0.16.0
