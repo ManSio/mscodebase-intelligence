@@ -1,0 +1,642 @@
+{
+ "summary": {
+  "listed": 69,
+  "called": 69,
+  "ok": 67,
+  "isError": 2,
+  "timeout": 0,
+  "error": 0,
+  "not_called": []
+ },
+ "results": [
+  {
+   "tool": "ack_impact",
+   "status": "ok",
+   "ms": 16,
+   "excerpt": "{   \"status\": \"denied\",   \"message\": \"Invalid or stale impact_token for <TMP>\\\\AppData\\\\Local\\\\Temp\\\\mscb-toolsmoke-kj23nilv\\\\pro",
+   "args": [
+    "file_path",
+    "impact_token"
+   ]
+  },
+  {
+   "tool": "auto_update_docs",
+   "status": "ok",
+   "ms": 46,
+   "excerpt": "📋 AutoDoc Update — 2026-12-06 01:41:41 📁 Проект: <TMP>\\AppData\\Local\\Temp\\mscb-toolsmoke-kj23nilv\\project  ✅ Module docs: C:\\Acct\\",
+   "args": [
+    "project_root"
+   ]
+  },
+  {
+   "tool": "bootstrap_pipeline",
+   "status": "ok",
+   "ms": 31,
+   "excerpt": "✅ **Completed** (26ms)   • project root:  <TMP>\\AppData\\Local\\Temp\\mscb-toolsmoke-kj23nilv\\project   • src root:  ∅   • entities:  ",
+   "args": [
+    "project_root",
+    "trace_timeout"
+   ]
+  },
+  {
+   "tool": "bump_version",
+   "status": "ok",
+   "ms": 12,
+   "excerpt": "Version: <version> → <version> (patch) pyproject.toml: <version> → <version>",
+   "args": [
+    "dry_run",
+    "part",
+    "project_root"
+   ]
+  },
+  {
+   "tool": "codebase",
+   "status": "ok",
+   "ms": 3,
+   "excerpt": "❌ Unknown action `status`. Available: write, rename, ack, ack_impact, delete, safe_delete, move, replace, insert_before, insert_after, symbo",
+   "args": [
+    "action",
+    "path"
+   ]
+  },
+  {
+   "tool": "cross_project_deps",
+   "status": "ok",
+   "ms": 23,
+   "excerpt": "✅ **Completed** (18ms)   • action:  deps   • project:  smoke   • dependencies:  📦 Зависимости проекта: smoke ===============================",
+   "args": [
+    "action",
+    "project_name"
+   ]
+  },
+  {
+   "tool": "cross_repo_search",
+   "status": "ok",
+   "ms": 23,
+   "excerpt": "🔍 По запросу 'target' ничего не найдено. Проектов проверено: 1.",
+   "args": [
+    "query"
+   ]
+  },
+  {
+   "tool": "debug_runtime_passport",
+   "status": "ok",
+   "ms": 4,
+   "excerpt": "🟢 **debug_runtime_passport**  🧬 Process ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ • **RUN_ID:** `83a6570e6665` • **BUILD_ID:** `<no git>` • **PID:** `1",
+   "args": []
+  },
+  {
+   "tool": "detect_communities",
+   "status": "isError",
+   "ms": 7,
+   "excerpt": "{\"ok\": false, \"error\": {\"code\": \"INTERNAL_ERROR\", \"message\": \"Leiden требует copyleft-зависимости (GPL-3.0/GPL-2.0). Установите: pip install",
+   "args": []
+  },
+  {
+   "tool": "dual_arm_health_check",
+   "status": "ok",
+   "ms": 948,
+   "excerpt": "{   \"status\": \"ok\",   \"health\": {     \"timestamp\": \"2026-12-06T01:41:41.510086\",     \"overall_health\": \"healthy\",     \"issues\": [],     \"war",
+   "args": [
+    "project_root"
+   ]
+  },
+  {
+   "tool": "find_duplicates",
+   "status": "ok",
+   "ms": 28,
+   "excerpt": "✅ **Completed** (23ms)   • files scanned:  2   • symbols scanned:  0   • scan ms:  3.7   • exact groups:  []   • exact count:  0   • near du",
+   "args": [
+    "project_root"
+   ]
+  },
+  {
+   "tool": "find_similar_bugs",
+   "status": "ok",
+   "ms": 77,
+   "excerpt": "✅ **Completed** (72ms)   • query:  smoke failure: boom   • matches:  1   • similar bugs:    -      • hash:  12f2c804     • date:  1796510485",
+   "args": [
+    "error_message"
+   ]
+  },
+  {
+   "tool": "generate_chunk_summaries",
+   "status": "isError",
+   "ms": 5,
+   "excerpt": "{\"ok\": false, \"error\": {\"code\": \"INTERNAL_ERROR\", \"message\": \"Database is empty\", \"next_action\": \"Retry once. If it persists, call get_logs ",
+   "args": [
+    "project_root"
+   ]
+  },
+  {
+   "tool": "generate_docs",
+   "status": "ok",
+   "ms": 10,
+   "excerpt": "✅ Документация сгенерирована 📄 Файлов с символами: 1 📏 Строк: 11 💾 Размер: 0 KB 📁 Сохранено: <TMP>\\AppData\\Local\\Temp\\mscb-toolsmok",
+   "args": [
+    "project_root"
+   ]
+  },
+  {
+   "tool": "get_action_receipt",
+   "status": "ok",
+   "ms": 6,
+   "excerpt": "❌ Action Receipt не найден: missing",
+   "args": [
+    "action_id"
+   ]
+  },
+  {
+   "tool": "get_bug_correlation",
+   "status": "ok",
+   "ms": 27,
+   "excerpt": "✅ **Completed** (15ms)   • mode:  file   • file:  <TMP>\\AppData\\Local\\Temp\\mscb-toolsmoke-kj23nilv\\project\\app.py   • bug risk:  lo",
+   "args": [
+    "file_path"
+   ]
+  },
+  {
+   "tool": "get_context",
+   "status": "ok",
+   "ms": 73,
+   "excerpt": "✅ **Completed** (68ms)   • targets:    -  target   • intent:  explain   • total targets:  1   • context:    • target:      • sections:      ",
+   "args": [
+    "intent",
+    "targets"
+   ]
+  },
+  {
+   "tool": "get_health_report",
+   "status": "ok",
+   "ms": 496,
+   "excerpt": "{   \"timestamp\": \"2026-12-06T01:41:42.647299\",   \"overall_health\": \"healthy\",   \"issues\": [],   \"warnings\": [],   \"metrics\": {     \"total_ch",
+   "args": [
+    "project_root"
+   ]
+  },
+  {
+   "tool": "get_hotspots",
+   "status": "ok",
+   "ms": 7,
+   "excerpt": "✅ **Completed** (2ms)   • hotspots:  [] ",
+   "args": [
+    "project_root"
+   ]
+  },
+  {
+   "tool": "get_logs",
+   "status": "ok",
+   "ms": 15,
+   "excerpt": "{   \"status\": \"ok\",   \"summary\": \"📋 Recent 1 errors/warnings:\\n\\n  🟡 [2026-12-06 01:41:36] mscodebase_server: NotificationBroker: push-канал",
+   "args": [
+    "project_root"
+   ]
+  },
+  {
+   "tool": "get_repo_map",
+   "status": "ok",
+   "ms": 6,
+   "excerpt": "✅ **Completed** (1ms)   • project:  project   • total files:  1   • total symbols:  2   • structure:    -      • type:  directory     • name",
+   "args": [
+    "project_root"
+   ]
+  },
+  {
+   "tool": "get_repo_rank",
+   "status": "ok",
+   "ms": 6,
+   "excerpt": "✅ **Completed** (1ms)   • content:  🏆 **Symbol Ranking** (0ms)  🔴 **C:.<TMP>",
+   "args": [
+    "project_root"
+   ]
+  },
+  {
+   "tool": "get_runtime_counters",
+   "status": "ok",
+   "ms": 4,
+   "excerpt": "🟢 **Runtime Counters**  📊 State ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ • **Checks:** 2 | **Ready:** 2 | **Blocked:** 0.0%  🚫 Blocks ━━━━━━━━━━━━━━━━",
+   "args": []
+  },
+  {
+   "tool": "get_symbol_info",
+   "status": "ok",
+   "ms": 5,
+   "excerpt": "🔍 **target** — 1 defs, 1 callers, 0 callees  📄 Definition: `<TMP>` line 1",
+   "args": [
+    "query"
+   ]
+  },
+  {
+   "tool": "get_task_status",
+   "status": "ok",
+   "ms": 4,
+   "excerpt": "❌ Task not found: missing",
+   "args": [
+    "task_id"
+   ]
+  },
+  {
+   "tool": "graph_query",
+   "status": "ok",
+   "ms": 16,
+   "excerpt": "✅ **Completed** (13ms)   • action:  query   • query type:  callers   • target:  target   • count:  1   • definition:    -      • file:  C:/U",
+   "args": [
+    "action",
+    "target"
+   ]
+  },
+  {
+   "tool": "grep_code",
+   "status": "ok",
+   "ms": 13,
+   "excerpt": "📂 Project: <TMP>\\AppData\\Local\\Temp\\mscb-toolsmoke-kj23nilv\\project 🔍 grep_code: `target` — 6 matches (scope=code, 1ms, files=4)  a",
+   "args": [
+    "query"
+   ]
+  },
+  {
+   "tool": "impact_analysis",
+   "status": "ok",
+   "ms": 4,
+   "excerpt": "✅ **Completed** (2ms)   • symbol:  target   • depth:  3   • direct callers:  1   • transitive callers:  0   • direct callees:  0   • transit",
+   "args": [
+    "symbol"
+   ]
+  },
+  {
+   "tool": "install_git_hooks",
+   "status": "ok",
+   "ms": 11,
+   "excerpt": "✅ Pre-commit hook установлен: <TMP>\\AppData\\Local\\Temp\\mscb-toolsmoke-kj23nilv\\project\\.git\\hooks\\pre-commit    Версия: <version>    Ху",
+   "args": [
+    "action",
+    "project_root"
+   ]
+  },
+  {
+   "tool": "intel_add_memory_node",
+   "status": "ok",
+   "ms": 4,
+   "excerpt": "Неизвестная секция: facts. Допустимые: adrs, known_issues, tech_debt, failed_attempts",
+   "args": [
+    "data_json",
+    "section"
+   ]
+  },
+  {
+   "tool": "intel_analyze_incident",
+   "status": "ok",
+   "ms": 23,
+   "excerpt": "🔍 **Incident Analysis: smoke failure: boom**  • error_message: smoke failure: boom  • matches_found: 1  **Similar Incidents:**    • incident",
+   "args": [
+    "error_message"
+   ]
+  },
+  {
+   "tool": "intel_auto_collect_adrs",
+   "status": "ok",
+   "ms": 4,
+   "excerpt": "За последние 1 коммитов новых ADR не найдено.",
+   "args": [
+    "max_commits"
+   ]
+  },
+  {
+   "tool": "intel_code_topology",
+   "status": "ok",
+   "ms": 4,
+   "excerpt": "🔍 **Call Graph: caller**  • symbol: caller  • latency_ms: 0  **Definitions:**    • symbol: caller    • file: <TMP>",
+   "args": [
+    "symbol_name"
+   ]
+  },
+  {
+   "tool": "intel_execution_timeline",
+   "status": "ok",
+   "ms": 3,
+   "excerpt": "📋 **Execution Timeline**  | Time | Tool | ms | Status | Route | Confidence | Results | |------|------|----|--------|-------|------------|---",
+   "args": [
+    "limit"
+   ]
+  },
+  {
+   "tool": "intel_explain_project_state",
+   "status": "ok",
+   "ms": 31,
+   "excerpt": "📂 Project: <TMP>\\AppData\\Local\\Temp\\mscb-toolsmoke-kj23nilv\\project  === State: READY ===  ✅ Ready to execute  ── Index ──   Chunks",
+   "args": [
+    "project_root"
+   ]
+  },
+  {
+   "tool": "intel_get_hotspots",
+   "status": "ok",
+   "ms": 6,
+   "excerpt": "🔥 **Top Risks**  ℹ️ *No data* ",
+   "args": []
+  },
+  {
+   "tool": "intel_get_job_status",
+   "status": "ok",
+   "ms": 4,
+   "excerpt": "ℹ️ **Job missing** not found ",
+   "args": [
+    "job_id"
+   ]
+  },
+  {
+   "tool": "intel_get_project_context",
+   "status": "ok",
+   "ms": 7,
+   "excerpt": "{   \"project\": {     \"path\": \"<TMP>\\\\AppData\\\\Local\\\\Temp\\\\mscb-toolsmoke-kj23nilv\\\\project\",     \"name\": \"project\"   },   \"state",
+   "args": [
+    "project_root"
+   ]
+  },
+  {
+   "tool": "intel_get_project_memory",
+   "status": "ok",
+   "ms": 318,
+   "excerpt": "🧠 **Project Memory**  🔎 **VOR coverage:** 0/0 узлов проверено  📊 **Статусы:** VERIFIED 0 · ACTIVE 0 · REFUTED 0 · SUPERSEDED 0 | false_retra",
+   "args": [
+    "project_root"
+   ]
+  },
+  {
+   "tool": "intel_get_runtime_status",
+   "status": "ok",
+   "ms": 688,
+   "excerpt": "🟢 **MSCodeBase** — <TMP>\\AppData\\Local\\Temp\\mscb-toolsmoke-kj23nilv\\project ━━━━━━━━━━━━━━━━━━━━━━━━━ 🧠 **Embedder**    🟢 llama.cpp",
+   "args": []
+  },
+  {
+   "tool": "intel_get_telemetry",
+   "status": "ok",
+   "ms": 94,
+   "excerpt": "## 📊 Telemetry  ### Runtime State | State: ✅ Ready | Warnings: 0 | Total wait: 0.0s |  ### Per-Tool Calls | Tool | Calls | Errors | Min ms |",
+   "args": [
+    "days"
+   ]
+  },
+  {
+   "tool": "intel_log_incident",
+   "status": "ok",
+   "ms": 6,
+   "excerpt": "Incident INC-1023 stored.",
+   "args": [
+    "component",
+    "fix",
+    "root_cause",
+    "success",
+    "symptom"
+   ]
+  },
+  {
+   "tool": "intel_predict_root_cause",
+   "status": "ok",
+   "ms": 536,
+   "excerpt": "🔍 **Root Cause: smoke failure: boom**  • error_message: smoke failure: boom  • component_context: None  **Probable Causes:**    • component:",
+   "args": [
+    "error_message"
+   ]
+  },
+  {
+   "tool": "intel_restore_memory_node",
+   "status": "ok",
+   "ms": 4,
+   "excerpt": "Узел missing не найден.",
+   "args": [
+    "node_id",
+    "reason"
+   ]
+  },
+  {
+   "tool": "intel_retract_memory_node",
+   "status": "ok",
+   "ms": 4,
+   "excerpt": "Узел missing не найден.",
+   "args": [
+    "node_id",
+    "reason"
+   ]
+  },
+  {
+   "tool": "intel_supersede_memory_node",
+   "status": "ok",
+   "ms": 3,
+   "excerpt": "Узел missing не найден.",
+   "args": [
+    "node_id",
+    "reason"
+   ]
+  },
+  {
+   "tool": "intel_tool_health",
+   "status": "ok",
+   "ms": 4,
+   "excerpt": "📊 **Tool Health**  ⏱ Idle: 96.4% | Active: 3.6% | Calls: 21  | Tool | Health | Calls | P50 | P95 | Repeat | Routes | |------|--------|------",
+   "args": []
+  },
+  {
+   "tool": "intel_trigger_reindex",
+   "status": "ok",
+   "ms": 2009,
+   "excerpt": "📦 **MSCodeBase: Indexing Started** ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 🏗️ **Progress:** [██████████████░] `100%` ⏱️ Старт: `01:41:46` | Статус: `",
+   "args": [
+    "mode"
+   ]
+  },
+  {
+   "tool": "investigate",
+   "status": "ok",
+   "ms": 35,
+   "excerpt": "🧭 investigate: `where is target defined`    identifiers: target    results: 8    exact: target=6    verdict: answer (1.00) — function at app",
+   "args": [
+    "query"
+   ]
+  },
+  {
+   "tool": "lsp_document_symbols",
+   "status": "ok",
+   "ms": 626,
+   "excerpt": "Символы: 2 - target (kind=12) L0..L1 - caller (kind=12) L4..L5",
+   "args": [
+    "file_path"
+   ]
+  },
+  {
+   "tool": "lsp_find_definition",
+   "status": "ok",
+   "ms": 7,
+   "excerpt": "col < 0 требует symbol_name для автопоиска колонки",
+   "args": [
+    "file_path",
+    "line"
+   ]
+  },
+  {
+   "tool": "lsp_find_references",
+   "status": "ok",
+   "ms": 5,
+   "excerpt": "col < 0 требует symbol_name для автопоиска колонки",
+   "args": [
+    "file_path",
+    "line"
+   ]
+  },
+  {
+   "tool": "lsp_get_code_actions",
+   "status": "ok",
+   "ms": 7,
+   "excerpt": "Быстрых правок не найдено в указанной позиции.",
+   "args": [
+    "file_path",
+    "line"
+   ]
+  },
+  {
+   "tool": "lsp_get_diagnostics",
+   "status": "ok",
+   "ms": 385,
+   "excerpt": "Диагностика: ошибок не найдено ✅",
+   "args": [
+    "file_path",
+    "wait_ms"
+   ]
+  },
+  {
+   "tool": "lsp_get_type_info",
+   "status": "ok",
+   "ms": 6,
+   "excerpt": "col < 0 требует symbol_name для автопоиска колонки",
+   "args": [
+    "file_path",
+    "line"
+   ]
+  },
+  {
+   "tool": "notify_change",
+   "status": "ok",
+   "ms": 6,
+   "excerpt": "✅ Queued for reindex: app.py (source: filesystem) 📂 Project: <TMP>\\AppData\\Local\\Temp\\mscb-toolsmoke-kj23nilv\\project",
+   "args": [
+    "file_path"
+   ]
+  },
+  {
+   "tool": "plan_search",
+   "status": "ok",
+   "ms": 6,
+   "excerpt": "{   \"primary\": \"target\",   \"must_include\": [],   \"symbols\": [],   \"concepts\": [],   \"intent\": \"auto\",   \"suggested_queries\": [     \"target\" ",
+   "args": [
+    "project_root",
+    "query"
+   ]
+  },
+  {
+   "tool": "predict_change",
+   "status": "ok",
+   "ms": 56,
+   "excerpt": "VERDICT: INCONCLUSIVE нет изменений отслеживаемых файлов (untracked не учитываются)",
+   "args": [
+    "project_root"
+   ]
+  },
+  {
+   "tool": "read_live_file",
+   "status": "ok",
+   "ms": 19,
+   "excerpt": "{   \"status\": \"ok\",   \"path\": \"<TMP>\\\\AppData\\\\Local\\\\Temp\\\\mscb-toolsmoke-kj23nilv\\\\project\\\\app.py\",   \"source\": \"disk\",   \"enc",
+   "args": [
+    "file_path"
+   ]
+  },
+  {
+   "tool": "refresh_db_connection",
+   "status": "ok",
+   "ms": 9,
+   "excerpt": "✅ DB connection refreshed. Table: codebase_chunks (0 rows)",
+   "args": []
+  },
+  {
+   "tool": "scan_changes",
+   "status": "ok",
+   "ms": 14,
+   "excerpt": "✅ **Completed** (1ms)   • task id:  2cf7763e   • already running:  ✗   • project:  project   • message:  ✅ Background scan started. Task ID:",
+   "args": [
+    "project_root"
+   ]
+  },
+  {
+   "tool": "search_code",
+   "status": "ok",
+   "ms": 66,
+   "excerpt": "📂 Project: <TMP>\\AppData\\Local\\Temp\\mscb-toolsmoke-kj23nilv\\project 🔍 **Search:** `mode=fast` — **5** results (40ms, mode=fast)  1.",
+   "args": [
+    "mode",
+    "query"
+   ]
+  },
+  {
+   "tool": "stale_detector",
+   "status": "ok",
+   "ms": 58,
+   "excerpt": "Stale Detector — Doc Drift Report Actual version: <version> Docs with drift: 0 Total drift instances: 0 (0 errors)  VERDICT: Docs appear up to d",
+   "args": []
+  },
+  {
+   "tool": "structural_search",
+   "status": "ok",
+   "ms": 63,
+   "excerpt": "✅ **Completed** (58ms)   • pattern:  def $F   • results:  🔍 Паттерн 'unknown' не найден (просканировано 0 файлов за 0ms) ",
+   "args": [
+    "pattern",
+    "project_root"
+   ]
+  },
+  {
+   "tool": "submit_background_task",
+   "status": "ok",
+   "ms": 8,
+   "excerpt": "✅ **Completed** (2ms)   • task id:  14c96c07   • task type:  bug_correlation   • eta seconds:  60 ",
+   "args": [
+    "project_root",
+    "task_type"
+   ]
+  },
+  {
+   "tool": "tool_help",
+   "status": "ok",
+   "ms": 3,
+   "excerpt": "• grep_code — regex search; scope=code skips comments and strings • search_code — ranked code/docs search (FTS5/BM25); start here for 'where",
+   "args": [
+    "query"
+   ]
+  },
+  {
+   "tool": "verify_action",
+   "status": "ok",
+   "ms": 18,
+   "excerpt": "✅ Verification: index_sync 📋 Execution Contract Report  ✅ index_sync  ======================================== Итог: ✅ Всё verified 🧾 Action",
+   "args": [
+    "action_type"
+   ]
+  },
+  {
+   "tool": "intel_reset_index",
+   "status": "ok",
+   "ms": 2625,
+   "excerpt": "📦 **MSCodeBase: Indexing Started** 🏗️  **Progress:** [██████████████░] `100%` ⏱️ Старт: `01:41:51` | Статус: `completed` ⏱️ **ETA:** расчёт…",
+   "args": []
+  },
+  {
+   "tool": "set_project",
+   "status": "ok",
+   "ms": 5,
+   "excerpt": "✅ Project switched to: <TMP>\\AppData\\Local\\Temp\\mscb-toolsmoke-kj23nilv\\project   All subsequent tool calls will use this project.",
+   "args": [
+    "project_root"
+   ]
+  }
+ ]
+}

@@ -36,22 +36,25 @@ class SubmitBackgroundTaskTool(MCPTool):
         memory = CommitMemory(target_path)
         predictor = get_predictor()
 
+        # `submit_sync` passes the trailing arg to the callable: a zero-arg
+        # lambda raised TypeError and every background task failed (red-team
+        # I4-R6A; found again by the 69-tool smoke).
         if task_type == "bug_correlation":
             task_id = task_queue.submit_sync(
                 "Bug Correlation Analysis",
-                lambda: self._run_bug_correlation(memory),
+                lambda mem: self._run_bug_correlation(mem),
                 memory,
             )
         elif task_type == "build_knowledge_graph":
             task_id = task_queue.submit_sync(
                 "Build Knowledge Graph",
-                lambda: self._run_build_graph(memory),
+                lambda mem: self._run_build_graph(mem),
                 memory,
             )
         elif task_type == "full_analysis":
             task_id = task_queue.submit_sync(
                 "Full Analysis",
-                lambda: self._run_full_analysis(memory),
+                lambda mem: self._run_full_analysis(mem),
                 memory,
             )
         else:
@@ -215,7 +218,9 @@ class VerifyActionTool(MCPTool):
                 file_path=file_path,
                 action_id=params.get("action_id", ""),
                 supersedes=params.get("supersedes", ""),
-                workdir=project_root or str(Path.cwd()),
+                # Resolvers may return a WindowsPath; the receipt is JSON, so
+                # pass a plain string (otherwise ActionReceipt is silently lost).
+                workdir=str(project_root) if project_root else str(Path.cwd()),
             )
             if project_root:
                 from src.core.action_receipt import ActionReceiptStore

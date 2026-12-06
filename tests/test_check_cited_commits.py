@@ -58,9 +58,19 @@ def test_reachable_commit_passes(tmp_path, capsys) -> None:
 
 
 def test_unreachable_commit_is_refused(tmp_path, capsys) -> None:
-    dangling = _git(
-        "commit-tree", "HEAD^{tree}", "-m", "dangling fixture for P-045", with_identity=True
-    )
+    # The checker deliberately skips all-digit tokens (timestamps), and a random
+    # 7-hex prefix is all digits ~3.7% of the time. Regenerate until the cited
+    # prefix contains a hex letter, so the fixture always exercises the link path.
+    dangling = ""
+    for attempt in range(20):
+        dangling = _git(
+            "commit-tree", "HEAD^{tree}", "-m",
+            f"dangling fixture for P-045 #{attempt}", with_identity=True,
+        )
+        if any(ch in "abcdef" for ch in dangling[:7]):
+            break
+    else:
+        raise AssertionError("could not build a non-numeric dangling prefix")
     code, out = _run(tmp_path, f"fixed in {dangling[:7]}\n", capsys)
     assert code == 1, out
     assert "not reachable" in out
