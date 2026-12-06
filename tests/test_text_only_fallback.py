@@ -27,9 +27,18 @@ def _indexer(tmp_path: Path) -> Indexer:
 
 
 def test_text_only_failure_is_not_swallowed(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
     (tmp_path / "pyproject.toml").write_text("[project]\nname='t'\nversion='0'\n",
                                              encoding="utf-8")
     indexer = _indexer(tmp_path)
+    # index_project reads the cached settings object, not os.environ directly.
+    # Under xdist another test can populate that cache first; pin the value so
+    # this test always exercises the text-only branch it is named for.
+    monkeypatch.setattr(
+        "src.config.settings.get_config",
+        lambda: SimpleNamespace(search=SimpleNamespace(dense_off=True)),
+    )
 
     def _boom(*_args, **_kwargs):
         raise RuntimeError("text-only blew up")
