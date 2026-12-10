@@ -211,3 +211,171 @@ def time_sleep():
             asyncio.run(asyncio.sleep(0.05))
     except Exception:  # noqa: BLE001 - тест-таймер, проглатываем намеренно
         pass
+
+
+# ── ADR-0010: клиент не выбирает файл вне зарегистрированного корня ──
+
+
+def test_change_outside_registered_root_rejected(server_and_registry, tmp_path):
+    """F-5: abs_path вне корня не попадает в оверлей (иначе агент читает чужой текст)."""
+    srv, _ = server_and_registry
+    root = tmp_path / "proj"
+    root.mkdir()
+    outside = tmp_path / "secret.py"
+    outside.write_text("original", encoding="utf-8")
+    app = _build_ws_app(srv)
+    with TestClient(app) as c:
+        with c.websocket_connect("/ws/sync") as ws:
+            ws.send_json({"type": "hello", "root": str(root)})
+            ws.receive_json()
+            ws.send_json(
+                {
+                    "type": "change",
+                    "abs_path": str(outside),
+                    "content": "ATTACKER TEXT",
+                    "version": 1,
+                }
+            )
+            resp = ws.receive_json()
+    assert resp["type"] == "error"
+    assert "outside registered root" in resp["message"]
+    assert get_live_buffer().get(str(outside)) is None
+
+
+def test_hello_switches_root(server_and_registry, tmp_path):
+    """Смена workspace folder: второй hello с другим корнем переключает сессию.
+
+    Штатный клиент VS Code делает это при смене папки; запрет ломал live-sync
+    молча (ревью 2026-12-09). Containment сохраняется — против нового корня.
+    """
+    srv, _ = server_and_registry
+    root_a = tmp_path / "a"
+    root_b = tmp_path / "b"
+    root_a.mkdir()
+    root_b.mkdir()
+    fa = root_a / "f.py"
+    fb = root_b / "g.py"
+    fa.write_text("x", encoding="utf-8")
+    fb.write_text("y", encoding="utf-8")
+    app = _build_ws_app(srv)
+    with TestClient(app) as c:
+        with c.websocket_connect("/ws/sync") as ws:
+            ws.send_json({"type": "hello", "root": str(root_a)})
+            ws.receive_json()
+            ws.send_json({"type": "hello", "root": str(root_b)})
+            assert ws.receive_json()["type"] == "registered"
+            # файл старого корня больше не «внутри»
+            ws.send_json(
+                {"type": "change", "abs_path": str(fa), "content": "A", "version": 1}
+            )
+            assert ws.receive_json()["type"] == "error"
+            # файл нового корня — внутри
+            ws.send_json(
+                {"type": "change", "abs_path": str(fb), "content": "B", "version": 1}
+            )
+            assert ws.receive_json()["type"] == "ack"
+    assert get_live_buffer().get(str(fa)) is None
+    assert get_live_buffer().get(str(fb)) == "B"
+
+
+def test_hello_rejects_system_or_home_root(server_and_registry):
+    """Containment самореферентен, если клиент выбирает корень диска или домашний каталог."""
+    srv, _ = server_and_registry
+    app = _build_ws_app(srv)
+    with TestClient(app) as c:
+        with c.websocket_connect("/ws/sync") as ws:
+            ws.send_json({"type": "hello", "root": str(Path.home())})
+            resp = ws.receive_json()
+    assert resp["type"] == "error"
+    assert "refusing system/drive/home root" in resp["message"]
+
+
+def test_hello_dirty_outside_root_ignored(server_and_registry, tmp_path):
+    """Ре-синхронизация dirty в hello не кладёт в оверлей файл вне корня."""
+    srv, _ = server_and_registry
+    root = tmp_path / "proj"
+    root.mkdir()
+    outside = tmp_path / "secret.py"
+    outside.write_text("original", encoding="utf-8")
+    app = _build_ws_app(srv)
+    with TestClient(app) as c:
+        with c.websocket_connect("/ws/sync") as ws:
+            ws.send_json(
+                {
+                    "type": "hello",
+                    "root": str(root),
+                    "dirty": [
+                        {"abs_path": str(outside), "content": "ATTACK", "version": 1}
+                    ],
+                }
+            )
+            ws.receive_json()
+    assert get_live_buffer().get(str(outside)) is None
+
+
+def test_save_outside_root_rejected(server_and_registry, tmp_path):
+    """save не переиндексирует файл вне корня соединения."""
+    srv, _ = server_and_registry
+    root = tmp_path / "proj"
+    root.mkdir()
+    outside = tmp_path / "secret.py"
+    outside.write_text("x", encoding="utf-8")
+    app = _build_ws_app(srv)
+    with TestClient(app) as c:
+        with c.websocket_connect("/ws/sync") as ws:
+            ws.send_json({"type": "hello", "root": str(root)})
+            ws.receive_json()
+            ws.send_json({"type": "save", "abs_path": str(outside)})
+            # `hello` всегда отвечает: второй ответ гарантирует, что receive
+            # не заблокируется, если guard внезапно выключен (мутация).
+            ws.send_json({"type": "hello", "root": str(root)})
+            resp = ws.receive_json()
+    assert resp["type"] == "error"
+    assert "save: abs_path outside registered root" in resp["message"]
+
+
+def test_save_ignores_root_from_message(server_and_registry, tmp_path):
+    """save не берёт root из сообщения: переиндексация идёт по корню из hello."""
+    srv, registry = server_and_registry
+    root = tmp_path / "proj"
+    root.mkdir()
+    other = tmp_path / "other"
+    other.mkdir()
+    f = root / "a.py"
+    f.write_text("disk", encoding="utf-8")
+    app = _build_ws_app(srv)
+    with TestClient(app) as c:
+        with c.websocket_connect("/ws/sync") as ws:
+            ws.send_json({"type": "hello", "root": str(root)})
+            ws.receive_json()
+            ws.send_json(
+                {"type": "save", "root": str(other), "abs_path": str(f)}
+            )
+            time_sleep()
+    assert registry.registered, "reindex did not run"
+    assert registry.registered[-1] == root.resolve()
+
+
+def test_close_from_other_root_keeps_buffer(server_and_registry, tmp_path):
+    """close с чужого корня не сбрасывает оверлей проекта."""
+    srv, _ = server_and_registry
+    root_a = tmp_path / "a"
+    root_b = tmp_path / "b"
+    root_a.mkdir()
+    root_b.mkdir()
+    f = root_a / "f.py"
+    f.write_text("x", encoding="utf-8")
+    app = _build_ws_app(srv)
+    with TestClient(app) as c:
+        with c.websocket_connect("/ws/sync") as ws:
+            ws.send_json({"type": "hello", "root": str(root_a)})
+            ws.receive_json()
+            ws.send_json(
+                {"type": "change", "abs_path": str(f), "content": "live", "version": 1}
+            )
+            ws.receive_json()
+        with c.websocket_connect("/ws/sync") as ws:
+            ws.send_json({"type": "hello", "root": str(root_b)})
+            ws.receive_json()
+            ws.send_json({"type": "close", "abs_path": str(f)})
+    assert get_live_buffer().get(str(f)) == "live"

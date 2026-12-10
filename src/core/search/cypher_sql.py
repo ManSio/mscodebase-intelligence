@@ -18,6 +18,33 @@ from src.core.search.cypher_ast import (
 
 logger = logging.getLogger(__name__)
 
+# Имя переменной/алиаса в SQL — только алфавит идентификатора. Backtick в
+# Cypher-лексере даёт произвольную строку, поэтому каждое такое имя проверяется
+# до подстановки в FROM/JOIN/WHERE (ADR-0010). Разделитель — allowlist, не
+# экранирование.
+_IDENT_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+# Формы, для которых допустимо имя колонки = само выражение (читаемость выдачи).
+# Всё остальное получает сгенерированный sql_col: сырой AST-текст в SQL не идёт.
+_SAFE_ALIAS_RE = re.compile(
+    r"(?:"
+    r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?"
+    r"|(?:count|sum|avg|min|max|collect)\([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?\)"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def _sql_ident(name: str, what: str = "identifier") -> str:
+    """Возвращает name, если это валидный SQL-идентификатор, иначе ValueError."""
+    if not _IDENT_RE.fullmatch(name or ""):
+        shown = name if len(name) <= 60 else name[:57] + "..."
+        raise ValueError(
+            f"Invalid {what}: {shown!r}. Expected [A-Za-z_][A-Za-z0-9_]*."
+        )
+    return name
+
+
 
 class CypherToSQL:
     """Переводит AST Cypher в SQL для PropertyGraph."""
@@ -102,8 +129,14 @@ class CypherToSQL:
                     )
                 alias = f" AS {item.alias}"
             elif "." in item.expression:
-                # f.name → AS "f.name" для консистентности результата
-                alias = f' AS "{item.expression}"'
+                # f.name → AS "f.name" для консистентности результата.
+                # Сырой AST-текст в SQL не попадает: backtick мог принести
+                # кавычку и `UNION` (ревью 2026-12-09). Имя колонки — только
+                # из безопасного алфавита, иначе оставляем сгенерированный sql_col.
+                if _SAFE_ALIAS_RE.fullmatch(item.expression):
+                    alias = f' AS "{item.expression}"'
+                else:
+                    alias = ""
             else:
                 alias = ""
             select_cols.append(f"{sql_col}{alias}")
@@ -180,7 +213,7 @@ class CypherToSQL:
             left_labels_in_on: Если True, label-фильтры левого узла попадают в ON
                 (а не WHERE), чтобы не ломать NULL-семантику LEFT JOIN.
         """
-        left_var = path.left.variable or f"n{path_idx * 2}"
+        left_var = _sql_ident(path.left.variable or f"n{path_idx * 2}", "node variable")
         has_right = path.right is not None and path.rel is not None
 
         # Регистрируем алиасы
@@ -206,12 +239,16 @@ class CypherToSQL:
         if not has_right:
             return
 
-        right_var = path.right.variable or f"m{path_idx * 2}"
+        right_var = _sql_ident(path.right.variable or f"m{path_idx * 2}", "node variable")
         if right_var not in node_vars:
             node_vars[right_var] = right_var
 
         # Ребро
-        edge_alias = path.rel.variable if path.rel.variable else f"e{path_idx}"
+        edge_alias = (
+            _sql_ident(path.rel.variable, "relationship variable")
+            if path.rel.variable
+            else f"e{path_idx}"
+        )
         if path.rel.variable:
             edge_vars[path.rel.variable] = edge_alias
         edge_on = ""  # дополнительное условие для ON
@@ -359,14 +396,18 @@ class CypherToSQL:
                 clauses.append(f"NOT ({inner[0]})" if inner else "1=0")
 
         elif isinstance(expr, _LabelTest):
-            alias = node_vars.get(expr.variable, expr.variable)
+            alias = node_vars.get(expr.variable)
+            if alias is None:
+                alias = _sql_ident(expr.variable, "variable")
             clauses.append(f"{alias}.label COLLATE NOCASE = ?")
             params.append(expr.label)
 
         elif isinstance(expr, _ExistsSubquery):
             # EXISTS { (n)-[:TYPE]->() }
             pattern = expr.pattern
-            left_alias = node_vars.get(pattern.left.variable or "n", "n")
+            left_alias = node_vars.get(pattern.left.variable or "n")
+            if left_alias is None:
+                left_alias = _sql_ident(pattern.left.variable or "n", "variable")
             edge_filter = ""
             if pattern.rel.rel_types:
                 rtypes = pattern.rel.rel_types
@@ -394,6 +435,7 @@ class CypherToSQL:
         parts = ref.split(".")
         if len(parts) == 2:
             var, prop = parts
+            var = _sql_ident(var, "variable")
             if edge_vars and var in edge_vars:
                 alias = edge_vars[var]
 
@@ -437,7 +479,23 @@ class CypherToSQL:
             # RETURN n — весь узел
             return f"{node_vars[parts[0]]}.*"
 
-        return ref
+        # Голый идентификатор (без точки) SQL может разрешить только как
+        # колонку/алиас: пунктуации в нём нет, инструкционной силы тоже.
+        # Поэтому алфавит идентификатора — разделитель, а не экранирование
+        # (ADR-0010). Всё остальное (скобки, кавычки, пробелы) — отказ: backtick
+        # в лексере даёт произвольную строку, и раньше она уходила в SELECT как
+        # есть: MATCH (n) RETURN `(SELECT ... FROM sqlite_master)`.
+        if ref == "*":  # RETURN * — валидная форма, не пользовательский текст
+            return "*"
+        if len(parts) == 1 and _IDENT_RE.fullmatch(ref):
+            return ref
+
+        shown = ref if len(ref) <= 80 else ref[:77] + "..."
+        raise ValueError(
+            f"Unsupported identifier in query: {shown!r}. "
+            f"Allowed: pattern variables ({', '.join(sorted(node_vars)) or 'none'}), "
+            f"their properties, or a bare identifier."
+        )
 
     def _translate_return_expr(
         self, expr: str, node_vars: Dict[str, str], edge_vars: Optional[Dict[str, str]] = None

@@ -91,6 +91,13 @@ def _forbidden_exact_roots() -> list[Path]:
     """
     roots: list[Path] = []
     candidates = [Path.home(), tempfile.gettempdir()]
+    # Родитель домашнего каталога — контейнер чужих профилей (`C:\Users`,
+    # `/home`). Сам по себе не проект, а выбранный корнем открывает все профили
+    # (ревью 2026-12-09: `hello` с `C:\Users` проходил guard).
+    try:
+        candidates.append(Path.home().parent)
+    except (OSError, ValueError):
+        pass
     candidates += [os.environ.get("TEMP"), os.environ.get("TMP")]
     for raw in candidates:
         if not raw:

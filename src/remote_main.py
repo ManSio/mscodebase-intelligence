@@ -16,13 +16,18 @@ WISDOM: asyncio.Lock дедлочит cross-loop). Слои гейта, снар
 
 Запуск:
     MSCODEBASE_REMOTE_TOKEN=<token> uvicorn src.remote_main:app --host 0.0.0.0 --port 8089
-    # или
-    python -m src.remote_main [--host 0.0.0.0] [--port 8089]
+    # или (bind по умолчанию — loopback)
+    python -m src.remote_main [--host 127.0.0.1] [--port 8089]
+
+Без токена: только loopback и только с MSCODEBASE_ALLOW_INSECURE_REMOTE=1,
+иначе отказ старта (ADR-0010). Не-loopback без токена запрещён всегда.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
+import hmac
+import ipaddress
 import json
 import logging
 import os
@@ -51,6 +56,51 @@ if TYPE_CHECKING:
 SERVICE = "mscodebase-remote"
 _DEFAULT_RPS = 30.0
 logger = logging.getLogger("mscodebase_server.remote_main")
+
+# Не-loopback + пустой токен = открытый MCP с write-тулами в сети (аудит
+# 2026-12-09, F-2). Insecure-режим разрешён только явным флагом — чтобы
+# `uvicorn src.remote_main:app --host 0.0.0.0` тоже падал, а не молчал.
+_INSECURE_ENV = "MSCODEBASE_ALLOW_INSECURE_REMOTE"
+class RemoteConfigError(RuntimeError):
+    """Конфигурация remote-режима небезопасна: старт запрещён."""
+
+
+def _is_loopback(host: str) -> bool:
+    """True только для литерала loopback-адреса (не для hostname).
+
+    `startswith("127.")` пропускал бы `127.evil.com` — hostname, который
+    резолвится куда угодно (находка red-team 2026-12-09).
+    """
+    h = (host or "").strip().lower()
+    if h == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(h).is_loopback
+    except ValueError:
+        return False
+
+
+def _validate_remote_config(host: str, token: str, allow_insecure: bool = False) -> str | None:
+    """Возвращает текст ошибки или None, если конфигурация допустима.
+
+    Два правила: без токена нельзя слушать не-loopback; без токена на loopback
+    нужен явный opt-in — иначе «локальный» режим незаметно становится сетевым
+    при любом пробросе порта.
+    """
+    if token:
+        return None
+    if not _is_loopback(host):
+        return (
+            f"refusing to listen on {host!r} without MSCODEBASE_REMOTE_TOKEN: "
+            "an unauthenticated MCP exposes write tools to the network."
+        )
+    if not allow_insecure:
+        return (
+            "loopback without a token requires explicit opt-in: set "
+            f"{_INSECURE_ENV}=1 (local-only mode), or set MSCODEBASE_REMOTE_TOKEN."
+        )
+    return None
+
 
 # Sentinel для CircuitBreaker.call (fallback): возвращается, когда движок НЕ
 # ответил 2xx/4xx (5xx/exception) или при OPEN-short-circuit. Отличается от
@@ -97,7 +147,10 @@ class _AuthMiddleware(BaseHTTPMiddleware):
         if not self._token:
             return await call_next(request)  # пустой токен = auth выключен
         authz = request.headers.get("Authorization", "")
-        if authz != f"Bearer {self._token}":
+        expected = f"Bearer {self._token}"
+        # compare_digest по байтам: на str он бросает TypeError для не-ASCII,
+        # а токен — произвольная строка (ревью 2026-12-09).
+        if not hmac.compare_digest(authz.encode("utf-8"), expected.encode("utf-8")):
             return JSONResponse({"error": "unauthorized"}, status_code=401)
         return await call_next(request)
 
@@ -209,7 +262,7 @@ class _CircuitBreakerMount:
             )
 
 
-def _make_live_sync() -> "LiveSyncServer | None":
+def _make_live_sync(token: str = "") -> "LiveSyncServer | None":
     """Строит LiveSyncServer, переиспользуя сервисы MCP-движка.
 
     Registry (ProjectIndexerRegistry) — module-singleton, поэтому WS и MCP
@@ -226,7 +279,9 @@ def _make_live_sync() -> "LiveSyncServer | None":
             from src.core.di_container import create_service_collection
 
             services = create_service_collection(Path.cwd())
-        return LiveSyncServer(services)
+        # Тот же токен, что у HTTP-гейта: иначе build_app(token=...) давал бы
+        # защищённый HTTP и открытый WS (red-team 2026-12-09).
+        return LiveSyncServer(services, token=token)
     except Exception as _e:  # noqa: BLE001
         logger.warning(f"[live-sync] не удалось инициализировать: {_e}")
         return None
@@ -240,6 +295,7 @@ async def _live_sync_noop(websocket) -> None:
 def build_app(
     mcp_app=None,
     token: str | None = None,
+    host: str | None = None,
     *,
     session_manager=None,
     rate_limit_rps: float | None = None,
@@ -259,10 +315,28 @@ def build_app(
     if mcp_app is None:
         mcp_app, session_manager = _build_mcp_app()
     token = token if token is not None else os.environ.get("MSCODEBASE_REMOTE_TOKEN", "").strip()
+    if not token:
+        # Любой пустой токен — и из env, и переданный явно: естественный вызов
+        # build_app(token=os.environ.get(..., "")) иначе молча открывает MCP.
+        if os.environ.get(_INSECURE_ENV, "").strip() != "1":
+            raise RemoteConfigError(
+                "remote MCP без аутентификации запрещён (ADR-0010). Задайте "
+                f"MSCODEBASE_REMOTE_TOKEN или, для локального loopback-режима, "
+                f"{_INSECURE_ENV}=1."
+            )
+        # Флаг — не переключатель «открыть в LAN»: он разрешает только loopback.
+        # host неизвестен (uvicorn src.remote_main:app) → отказ: доказать
+        # loopback нечем.
+        if host is None or not _is_loopback(host):
+            raise RemoteConfigError(
+                "insecure remote разрешён только на loopback, а host "
+                f"{host!r} не подтверждён. Запускайте `python -m src.remote_main "
+                f"--host 127.0.0.1` или задайте MSCODEBASE_REMOTE_TOKEN."
+            )
 
     # Live-sync: один LiveSyncServer на весь демон, шарящий глобальный
     # ProjectIndexerRegistry + IndexerFactory с MCP-инструментами.
-    live_sync = _make_live_sync()
+    live_sync = _make_live_sync(token)
 
     if rate_limit_rps is None:
         raw = os.environ.get("MSCODEBASE_REMOTE_RATE_LIMIT_RPS", "").strip()
@@ -307,11 +381,14 @@ def build_app(
 # выполнялся жадно на импорте (механизм ленивости был мёртвым кодом) — тесты
 # тащили реальный сервер. Теперь импорт лёгкий.
 _APP_STATE = {"built": False}
+# Host, который выбрал `main()`. Нужен build_app, чтобы отличить «доказанный
+# loopback» от «uvicorn :app с неизвестным host» (ADR-0010).
+_BOUND_HOST: str | None = None
 
 
 def __getattr__(name: str):
     if name == "app" and not _APP_STATE["built"]:
-        _app = build_app()
+        _app = build_app(host=_BOUND_HOST)
         _APP_STATE["built"] = True
         globals()["app"] = _app
         return _app
@@ -320,9 +397,25 @@ def __getattr__(name: str):
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="MSCodeBase remote (Streamable HTTP)")
-    parser.add_argument("--host", default="0.0.0.0")
+    parser.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="bind address; loopback by default (ADR-0010). "
+        "Non-loopback requires MSCODEBASE_REMOTE_TOKEN.",
+    )
     parser.add_argument("--port", type=int, default=8089)
     args = parser.parse_args()
+
+    config_error = _validate_remote_config(
+        args.host,
+        os.environ.get("MSCODEBASE_REMOTE_TOKEN", "").strip(),
+        allow_insecure=os.environ.get(_INSECURE_ENV, "").strip() == "1",
+    )
+    if config_error is not None:
+        print(f"[remote] {config_error}", file=sys.stderr)
+        raise SystemExit(2)
+    global _BOUND_HOST
+    _BOUND_HOST = args.host
     import uvicorn
 
     # Атрибутный доступ → триггерит модульный __getattr__('app') (ленивая сборка).

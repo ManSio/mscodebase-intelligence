@@ -131,6 +131,17 @@ class CypherExecutor:
                 "error": f"Syntax error: {e}",
                 "stats": {"elapsed_ms": 0, "rows": 0, "sql": ""},
             }
+        except ValueError as e:
+            # Отказ валидатора на пользовательском вводе (неизвестный
+            # идентификатор/функция/алиас, ADR-0010) — не сбой движка:
+            # warning без трейсбека, ответ тот же.
+            logger.warning(f"Cypher query rejected: {e} | query: {query[:200]}")
+            return {
+                "columns": [],
+                "results": [],
+                "error": str(e),
+                "stats": {"elapsed_ms": 0, "rows": 0, "sql": ""},
+            }
         except Exception as e:
             logger.exception(f"Cypher execution failed: {e}")
             return {

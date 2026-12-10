@@ -97,6 +97,7 @@ path and LSP.
 | `MSCODEBASE_ONNX_PROVIDER` | — | Force a specific ONNX execution provider |
 | `ONNX_FIXED_PADDING` | `0` | `512` restores the legacy fixed-width ONNX inputs (old-index parity); `0` pads per batch (faster) |
 | `MSCODEBASE_REMOTE_TOKEN` / `_REMOTE_RATE_LIMIT_RPS` | — | Remote provider auth and rate limit |
+| `MSCODEBASE_ALLOW_INSECURE_REMOTE` | — | `1` allows remote **without a token on loopback only** (ADR-0010); ignored on other hosts |
 | `MSCODEBASE_LANGUAGE_PACK` | `false` | Enable tree-sitter-language-pack (downloads parsers on first use) |
 
 ## 6. Safety and trust

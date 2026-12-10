@@ -6,9 +6,10 @@
     python scripts/smoke_livesync.py --url ws://127.0.0.1:8089/ws/sync \
         --project <путь к проекту> --file <абс. путь к файлу в проекте>
 
-Требования: запущенный демон (`python -m src.remote_main`) и установленный
-пакет `websockets`. Тест не пишет ничего на диск проекта — меняет только
-RAM-оверлей демона.
+Требования: запущенный демон (`python -m src.remote_main` с
+`MSCODEBASE_REMOTE_TOKEN`, либо с `MSCODEBASE_ALLOW_INSECURE_REMOTE=1` для
+loopback-режима — ADR-0010) и установленный пакет `websockets`. Тест не пишет
+ничего на диск проекта — меняет только RAM-оверлей демона.
 
 Вывод: строка 'SMOKE LIVESYNC: PASSED' при успехе.
 """
