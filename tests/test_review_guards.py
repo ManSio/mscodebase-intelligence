@@ -112,6 +112,60 @@ async def test_dense_index_suppresses_incident_grep(tmp_path, monkeypatch):
     assert result["matches_found"] == 0
 
 
+def test_data_dir_expands_user_before_the_guard(monkeypatch):
+    from src.core.utils import path_safety
+
+    sibling = Path.home().parent / "Other"
+    real_safe = path_safety.safe_expanduser
+    monkeypatch.setenv("MSCODEBASE_DATA_DIR", "~other")
+    # Patch the helper, not pathlib.Path.expanduser: the latter is also used
+    # by Path.home() and would poison the pinned profile boundary.
+    monkeypatch.setattr(
+        path_safety,
+        "safe_expanduser",
+        lambda raw: sibling if str(raw) == "~other" else real_safe(raw),
+    )
+    with pytest.raises(ValueError, match="system directory"):
+        get_data_root()
+
+
+def test_legacy_data_dir_expands_user_before_guard(monkeypatch):
+    from src.core.utils import path_safety
+
+    sibling = Path.home().parent / "Other"
+    real_safe = path_safety.safe_expanduser
+    monkeypatch.setenv("MSCODEBASE_DATA_DIR", "")
+    monkeypatch.setenv("BASE_INDEX_DIR", "~other/x")
+    # Patch only the helper used by artifact_paths. Patching Path.expanduser
+    # globally also breaks Path.home(), which would poison the pinned boundary.
+    monkeypatch.setattr(
+        path_safety,
+        "safe_expanduser",
+        lambda raw: sibling / "x"
+        if str(raw).replace("\\", "/").startswith("~other/")
+        else real_safe(raw),
+    )
+    with pytest.raises(ValueError, match="system directory"):
+        get_data_root()
+
+
+def test_chunks_db_env_expands_user_before_guard(monkeypatch):
+    from src.core.utils import path_safety
+
+    sibling = Path.home().parent / "Other"
+    real_safe = path_safety.safe_expanduser
+    monkeypatch.setenv("MSCODEBASE_CHUNKS_DB", "~other/c.db")
+    monkeypatch.setattr(
+        path_safety,
+        "safe_expanduser",
+        lambda raw: sibling / "c.db"
+        if str(raw).replace("\\", "/").startswith("~other/")
+        else real_safe(raw),
+    )
+    with pytest.raises(ValueError, match="system directory"):
+        get_chunks_db_path(Path.home() / "projects" / "x")
+
+
 def test_data_dir_env_cannot_point_into_system_root(monkeypatch):
     """Same guard class as chunks.db: env must not redirect into a system root."""
     monkeypatch.setenv("MSCODEBASE_DATA_DIR", tempfile.gettempdir())

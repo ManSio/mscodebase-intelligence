@@ -54,11 +54,38 @@ _CWD_SUBSTITUTIONS_WARNED: set[tuple[str, str]] = set()
 # Определяется из PYTHONPATH (надёжнее, чем __file__,
 # т.к. PYTHONPATH всегда указывает на установленное расширение,
 # а __file__ может указывать на исходники при dev-запуске).
-_pythonpath = os.environ.get("PYTHONPATH", "")
-if _pythonpath:
-    ext_root = Path(_pythonpath.split(os.pathsep)[0]).resolve()
-else:
-    ext_root = Path(__file__).resolve().parent.parent.parent
+def _resolve_ext_root() -> Path:
+    """PYTHONPATH may point at any root; never publish a system/foreign ext_root.
+
+    This is the single chokepoint for every consumer: `server_factory` writes
+    telemetry and logs under ext_root, `tools_reg` and the final project fallback
+    read it too. Guarding only the fallback left those write targets open.
+    """
+    # Resolve symlinks for the normal case; only fall back to absolute() when
+    # resolve itself fails (bad path), so a symlink into a foreign profile does
+    # not publish a foreign source_root.
+    try:
+        source_root = Path(__file__).resolve().parent.parent.parent
+    except (OSError, ValueError, RuntimeError):
+        source_root = Path(__file__).absolute().parent.parent.parent
+    pythonpath = os.environ.get("PYTHONPATH", "")
+    if not pythonpath:
+        return source_root
+    try:
+        candidate = Path(pythonpath.split(os.pathsep)[0]).resolve()
+    except (OSError, ValueError, RuntimeError):
+        logger.warning("PYTHONPATH содержит невалидный путь, использую каталог исходников")
+        return source_root
+    if is_forbidden_root(candidate):
+        logger.warning(
+            f"PYTHONPATH указывает на системный/чужой корень ({candidate}); "
+            f"ext_root = каталог исходников ({source_root})"
+        )
+        return source_root
+    return candidate
+
+
+ext_root = _resolve_ext_root()
 
 # Lazy-кэш для env-резолва. ВАЖНО: PROJECT_PATH резолвится на каждый
 # вызов resolve_project_root() (см. INC-53EC / REFC-02) — иначе при
@@ -409,6 +436,11 @@ def _try_resolve_path_env(raw: str, source: str, *, trust_self_index: bool = Fal
     except (OSError, ValueError):
         return None
     if not resolved.exists() or not resolved.is_dir():
+        return None
+    # System/foreign-root guard applies even to the explicit CLI override:
+    # `MSCODEBASE_PROJECT_PATH=C:\Windows` must not register as a project.
+    if is_forbidden_root(resolved):
+        logger.warning(f"{source} указывает на системный/чужой корень ({resolved}). Игнорирую.")
         return None
     # Self-indexing guard: для автоматических fallback'ов блокируем ext_root;
     # для явного CLI override (trust_self_index=True) — доверяем.

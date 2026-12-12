@@ -76,7 +76,13 @@ def _trusted_roots() -> List[Path]:
         part = part.strip()
         if part:
             try:
-                roots.append(Path(part).expanduser().resolve())
+                from src.core.utils.path_safety import is_forbidden_root, safe_expanduser
+
+                expanded = safe_expanduser(part).resolve()
+                if is_forbidden_root(expanded):
+                    logger.debug(f"trust_boundary: refusing system root '{part}'")
+                    continue
+                roots.append(expanded)
             except Exception:  # noqa: BLE001 — невалидный путь игнорируем
                 logger.debug(f"trust_boundary: invalid trusted root '{part}'")
     return roots
@@ -85,7 +91,11 @@ def _trusted_roots() -> List[Path]:
 def classify(root: Path, session_root: Optional[Path] = None) -> TrustLevel:
     """Классифицирует корень по уровню доверия (с кэшем по mtime)."""
     try:
-        resolved = Path(root).expanduser().resolve()
+        from src.core.utils.path_safety import is_forbidden_root, safe_expanduser
+
+        resolved = safe_expanduser(root).resolve()
+        if is_forbidden_root(resolved):
+            return TrustLevel.UNTRUSTED
     except Exception:  # noqa: BLE001
         return TrustLevel.UNKNOWN
 
@@ -141,7 +151,8 @@ def invalidate_trust_cache() -> None:
 
 def is_untrusted(root: Path, session_root: Optional[Path] = None) -> bool:
     """True, если корень НЕ доверен (удобный guard для кода)."""
-    return classify(root, session_root) == TrustLevel.UNTRUSTED
+    # Fail closed: UNKNOWN (e.g. malformed ~user) must not be treated as trusted.
+    return classify(root, session_root) != TrustLevel.TRUSTED
 
 
 def instruction_files(root: Path, max_depth: int = 1) -> List[Path]:

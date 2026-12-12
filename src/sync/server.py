@@ -187,8 +187,19 @@ class LiveSyncServer:
         # Ре-синхронизация несохранённых буферов после реконнекта (идемпотентно).
         for d in msg.get("dirty", []) or []:
             ap = d.get("abs_path")
-            if ap and d.get("content") is not None and _is_within(ap, root_path):
-                self._buffer.update(ap, d["content"], int(d.get("version", 0) or 0))
+            if not ap or d.get("content") is None:
+                continue
+            try:
+                resolved = Path(ap).resolve()
+            except (OSError, ValueError):
+                continue
+            if not resolved.is_relative_to(root_path.resolve()):
+                continue
+            # Same canonical key as `_on_change`: no second resolve with a
+            # possibly swapped symlink inside LiveBuffer._norm.
+            self._buffer.update(
+                str(resolved), d["content"], int(d.get("version", 0) or 0), canonical=True
+            )
         logger.info(f"[live-sync] hello: project {root_path.name} → {state}")
 
     async def _on_change(self, websocket: WebSocket, msg: dict) -> None:
@@ -198,13 +209,19 @@ class LiveSyncServer:
         if not ap or content is None:
             return
         root = getattr(websocket.state, "registered_root", None)
-        if root is None or not _is_within(ap, root):
+        try:
+            resolved = Path(ap).resolve()
+        except (OSError, ValueError):
+            resolved = None
+        # Resolve once and use the canonical string for the overlay key: a
+        # second resolve inside LiveBuffer could follow a swapped symlink.
+        if root is None or resolved is None or not resolved.is_relative_to(root.resolve()):
             await self._send(
                 websocket,
                 {"type": "error", "message": "change: abs_path outside registered root"},
             )
             return
-        applied = self._buffer.update(ap, content, version)
+        applied = self._buffer.update(str(resolved), content, version, canonical=True)
         if applied:
             # Подтверждаем только применённую версию (для диагностики клиента).
             await self._send(

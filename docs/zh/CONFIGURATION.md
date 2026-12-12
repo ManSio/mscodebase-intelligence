@@ -95,7 +95,7 @@
 | `MSCODEBASE_ONNX_PROVIDER` | — | 强制指定 ONNX 执行 provider |
 | `ONNX_FIXED_PADDING` | `0` | `512` 恢复旧的固定宽度 ONNX 输入（旧索引兼容）；`0` 按批次填充（更快） |
 | `MSCODEBASE_REMOTE_TOKEN` / `_REMOTE_RATE_LIMIT_RPS` | — | 远程 provider 认证与速率限制 |
-| `MSCODEBASE_ALLOW_INSECURE_REMOTE` | — | `1` 仅允许在 loopback 上无令牌运行远程模式（ADR-0010） |
+| `MSCODEBASE_ALLOW_INSECURE_REMOTE` | — | `1` 仅允许在 loopback 上无令牌运行远程模式（ADR-0010）；其他主机上拒绝启动 |
 | `MSCODEBASE_LANGUAGE_PACK` | `false` | 启用 tree-sitter-language-pack（首次使用时下载 parser） |
 
 ## 6. 安全与信任

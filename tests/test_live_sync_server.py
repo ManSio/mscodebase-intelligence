@@ -9,6 +9,7 @@
 """
 
 import asyncio
+import sys
 from pathlib import Path
 
 import pytest
@@ -103,6 +104,39 @@ def test_change_stores_live_buffer(server_and_registry, tmp_path):
             ws.receive_json()  # ack
     # Живой контент доступен из оверлея по абс. пути.
     assert get_live_buffer().get(str(f)) == "print(1)"
+
+
+def test_change_uses_canonical_key_flag(server_and_registry, tmp_path, monkeypatch):
+    srv, _ = server_and_registry
+    root = tmp_path / "proj"
+    root.mkdir()
+    f = root / "a.py"
+    flags: list[bool | None] = []
+    keys: list[str] = []
+
+    def _record(path, content, version, **kw):
+        flags.append(kw.get("canonical"))
+        keys.append(path)
+        return True
+
+    monkeypatch.setattr(srv._buffer, "update", _record)
+    app = _build_ws_app(srv)
+    with TestClient(app) as c:
+        with c.websocket_connect("/ws/sync") as ws:
+            ws.send_json({"type": "hello", "root": str(root)})
+            ws.receive_json()
+            ws.send_json(
+                {
+                    "type": "change",
+                    "root": str(root),
+                    "abs_path": str(root / "sub" / ".." / "a.py"),
+                    "content": "print(1)",
+                    "version": 3,
+                }
+            )
+            ws.receive_json()
+    assert flags == [True], "_on_change must pass the canonical key"
+    assert keys == [str(f.resolve())], "canonical=True with a raw key is still a bypass"
 
 
 def test_stale_version_dropped_from_buffer(server_and_registry, tmp_path):
@@ -288,6 +322,113 @@ def test_hello_rejects_system_or_home_root(server_and_registry):
             resp = ws.receive_json()
     assert resp["type"] == "error"
     assert "refusing system/drive/home root" in resp["message"]
+
+
+def test_hello_rejects_sibling_profile_root(server_and_registry, tmp_path, monkeypatch):
+    """A sibling profile is not the caller's home: no root, no overlay poisoning."""
+    from src.core.utils import path_safety
+
+    container = tmp_path / "profiles"
+    own = container / "me"
+    sibling = container / "other"
+    own.mkdir(parents=True)
+    sibling.mkdir()
+    monkeypatch.setattr(path_safety, "_HOME_BOUNDARY", None)
+    monkeypatch.setattr(path_safety.Path, "home", classmethod(lambda cls: own))
+
+    victim = sibling / "notes.txt"
+    srv, registry = server_and_registry
+    app = _build_ws_app(srv)
+    with TestClient(app) as c:
+        with c.websocket_connect("/ws/sync") as ws:
+            ws.send_json(
+                {
+                    "type": "hello",
+                    "root": str(sibling),
+                    "dirty": [
+                        {"abs_path": str(victim), "content": "ATTACK", "version": 1}
+                    ],
+                }
+            )
+            resp = ws.receive_json()
+    assert resp["type"] == "error"
+    assert "refusing system/drive/home root" in resp["message"]
+    assert sibling.resolve() not in registry.registered, "rejected root was registered"
+    assert get_live_buffer().get(str(victim)) is None
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Win32 device namespace")
+def test_hello_rejects_device_path_sibling(server_and_registry, tmp_path, monkeypatch):
+    from src.core.utils import path_safety
+
+    container = tmp_path / "profiles"
+    own = container / "me"
+    sibling = container / "other"
+    own.mkdir(parents=True)
+    sibling.mkdir()
+    monkeypatch.setattr(path_safety, "_HOME_BOUNDARY", None)
+    monkeypatch.setattr(path_safety.Path, "home", classmethod(lambda cls: own))
+
+    srv, registry = server_and_registry
+    app = _build_ws_app(srv)
+    device_root = "\\\\?\\" + str(sibling)
+    victim = "\\\\?\\" + str(sibling / "notes.txt")
+    with TestClient(app) as c:
+        with c.websocket_connect("/ws/sync") as ws:
+            ws.send_json(
+                {
+                    "type": "hello",
+                    "root": device_root,
+                    "dirty": [{"abs_path": victim, "content": "ATTACK", "version": 1}],
+                }
+            )
+            resp = ws.receive_json()
+    assert resp["type"] == "error"
+    assert sibling.resolve() not in registry.registered
+    assert get_live_buffer().get(victim) is None
+
+
+def test_hello_dirty_uses_canonical_overlay_key(server_and_registry, tmp_path, monkeypatch):
+    """The buffer key must be resolved once, not re-resolved from raw input."""
+    root = tmp_path / "proj"
+    root.mkdir()
+    (root / "f.txt").write_text("original", encoding="utf-8")
+    srv, _ = server_and_registry
+    keys: list[str] = []
+    canonical_flags: list[bool | None] = []
+
+    def _record(path, content, version, **kw):
+        keys.append(path)
+        canonical_flags.append(kw.get("canonical"))
+        return True
+
+    monkeypatch.setattr(srv._buffer, "update", _record)
+    raw = str(root / "sub" / ".." / "f.txt")
+    app = _build_ws_app(srv)
+    with TestClient(app) as c:
+        with c.websocket_connect("/ws/sync") as ws:
+            ws.send_json(
+                {
+                    "type": "hello",
+                    "root": str(root),
+                    "dirty": [{"abs_path": raw, "content": "ATTACK", "version": 1}],
+                }
+            )
+            ws.receive_json()
+    assert keys == [str((root / "f.txt").resolve())]
+    assert canonical_flags == [True], "call site must use the canonical key"
+
+
+def test_live_buffer_canonical_key_skips_second_resolve(monkeypatch):
+    from src.sync.live_buffer import LiveBuffer
+
+    buf = LiveBuffer()
+    normalized: list[str] = []
+    monkeypatch.setattr(
+        LiveBuffer, "_norm", lambda self, path: normalized.append(path) or path
+    )
+    assert buf.update("/canonical/path", "x", 1, canonical=True) is True
+    assert normalized == [], "canonical key must not be resolved a second time"
 
 
 def test_hello_dirty_outside_root_ignored(server_and_registry, tmp_path):

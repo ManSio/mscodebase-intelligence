@@ -102,9 +102,20 @@ class GrepCodeTool(MCPTool):
         except re.error as exc:
             return f"grep_code: невалидный regex — {exc}"
 
-        root = Path(project_root).resolve() if project_root else Path(
-            self.resolve_indexer().project_path
-        ).resolve()
+        # A foreign/system root must not become the grep scope (P-109 class).
+        # Check the RAW value first: on Python 3.10/3.11 resolving a UNC path
+        # raises WinError 53 before the resolved-form guard can run.
+        from src.core.utils.path_safety import is_forbidden_root
+
+        raw_root = project_root if project_root else self.resolve_indexer().project_path
+        if is_forbidden_root(raw_root):
+            return "grep_code: системный или чужой корень запрещён"
+        try:
+            root = Path(raw_root).resolve()
+        except (OSError, ValueError, RuntimeError):
+            return f"grep_code: невалидный путь — {raw_root}"
+        if is_forbidden_root(root):
+            return "grep_code: системный или чужой корень запрещён"
         if not root.exists():
             return f"grep_code: путь не существует — {root}"
 

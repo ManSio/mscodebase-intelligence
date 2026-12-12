@@ -168,23 +168,30 @@ def get_data_root() -> Path:
     # Guard (red-team round 3, I2-03e): an env override must not redirect the
     # data root into an OS/system directory — the same class as the chunk-DB
     # override guard in chunk_store.get_chunks_db_path.
-    from src.core.utils.path_safety import is_forbidden_root
+    from src.core.utils.path_safety import is_forbidden_root, safe_expanduser
 
     env = os.getenv("MSCODEBASE_DATA_DIR", "").strip()
     if env:
-        if is_forbidden_root(env):
+        # Expand `~user` BEFORE the guard: `~other` must not become a backdoor
+        # into another profile once expanduser() resolves it.
+        expanded = safe_expanduser(env)
+        if is_forbidden_root(expanded):
             raise ValueError(
-                f"refusing MSCODEBASE_DATA_DIR under a system directory: {env}"
+                f"refusing MSCODEBASE_DATA_DIR under a system directory: {expanded}"
             )
-        return _ensure_data_root(Path(env).expanduser())
+        return _ensure_data_root(expanded)
 
     legacy = os.getenv("BASE_INDEX_DIR", "").strip()
-    if legacy and Path(legacy).is_absolute():
-        if is_forbidden_root(legacy):
-            raise ValueError(
-                f"refusing BASE_INDEX_DIR under a system directory: {legacy}"
-            )
-        return _ensure_data_root(Path(legacy).expanduser())
+    if legacy:
+        expanded_legacy = safe_expanduser(legacy)
+        # Absolute check AFTER expanduser: `~other/x` is not absolute as text
+        # but resolves into another profile, which must be refused.
+        if expanded_legacy.is_absolute():
+            if is_forbidden_root(expanded_legacy):
+                raise ValueError(
+                    f"refusing BASE_INDEX_DIR under a system directory: {expanded_legacy}"
+                )
+            return _ensure_data_root(expanded_legacy)
 
     if is_windows():
         base = Path(os.environ.get("LOCALAPPDATA", "")) / "mscodebase"

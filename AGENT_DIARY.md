@@ -10,6 +10,20 @@
 
 
 
+## 2026-12-12 — P-109:exact-root guard пропускал соседние профили
+
+**Симптом:** после sync MCP на `99de4a1` ревью и red-team нашли: `is_forbidden_root('C:/Users')=True`, но `C:/Users/Public` и `/home/other` проходили. WS `hello` регистрировал чужой root, `change` травил общий LiveBuffer, `_ensure_project` создавал `.mscodebase` в чужом профиле.
+**Root cause:** `_forbidden_exact_roots()` режет только сам контейнер; 7 call-site'ов унаследовали предикат.
+**Fix:** один guard в `is_forbidden_root` — direct children `home().parent`; carve-out `~/projects/x` и свой `%TEMP%` сохранены; EN/RU/ZH CONFIGURATION исправлены, ADR-0010 дополнен, план отката = удаление ветки.
+**Guard:** параметризованные sibling-профили, device/deep-path, POSIX root, `SystemArtifacts`, ассерт `registry.registered`; 4 мутации красные с именными падениями.
+**Волны 2–7 (владелец одобрил):** UNC по resolve-форме, общий guard в `grep_code`/`SystemArtifacts`/`install.py`/`project_resolution`/`trust_boundary`, `safe_expanduser`, fail-closed, закреплённая граница home/temp, канонический ключ без второго resolve в write-пути. 22 мутации красные.
+**Волна 8 (ревью/red-team):** вежливый отказ CLI (rc=2), POSIX-safe тест, UNKNOWN → недоверенный; 4 ложных fail'а red-team в резолвере закрыты инвариантными тестами на существующий chokepoint (дубли guard'ов не добавлены); утечка личного имени в KNOWN_ISSUES убрана и заменена нейтральным примером. Итого 16 мутаций (5 wave7 + 4 wave8 + 5 wave9–11 + 2 wave12), все красные с восстановлением байтов; воспроизводимый прогон — `experiments/instruction-data-audit-2026-12-09/mutation_p109_all.py` (на 3.10/3.11 — 16/16; на 3.14 два raw-UNC guards избыточны, поэтому 14/16).
+**Волна 9 (independent red-team):** `MSCODEBASE_INSTALL_ROOT=~other/x` при полной установке и `PYTHONPATH=<system root>` как `ext_root` закрыты общим guard'ом; метка UNKNOWN остаётся как маркер, но реальные потребители не трактуют её как trusted.
+**Волна 10 (одобрено владельцем):** тот же tainted `ext_root` ещё писал телеметрию и логи — перенёс guard в один `_resolve_ext_root()` в `project_resolution`, теперь все потребители получают безопасный путь; `_ext_root` env в `tools_reg.py` больше не добавляет чужой root в список удаления.
+**Волна 11:** невалидный PYTHONPATH больше не роняет импорт — `_resolve_ext_root()` ловит OSError/ValueError/RuntimeError и возвращает каталог исходников (DoS, не обход границы); источник по-прежнему `resolve()` (symlink в чужой профиль не публикуется).
+**Волна 12 (ревьюер на 3.10/3.11):** `//server/share` проходил guard: на старых Python `resolve()` бросает OSError — добавлен raw-отказ; `grep_tool` теперь проверяет корень ДО `resolve()`; два теста перестали ломать `Path.home()` глобальным monkeypatch `expanduser`. Таргет: 102 passed/1 skipped на 3.10 и 3.11, 109 passed/1 skipped на 3.14. Дополнительно третий тест (`test_data_dir_expands_user_before_the_guard`) тоже переведён с глобального `Path.expanduser` на патч `safe_expanduser`.
+**Не проверено:** read-путь `LiveBuffer.get/drop` (второй resolve), POSIX `/home/u1` с сиблингом `/home/u2`, USERPROFILE до старта — `⏳`; глобальный реестр P-ID вне репо требует разрешения.
+
 ## 2026-12-05 (3) — красные обходы раунд-3 того же класса I5
 
 **Симптом:** red-teamour3 (42 клетки, 29 proven / 3 fails / 10 untested) нашёл обходы
@@ -2540,6 +2554,7 @@ affected_files. Fix: archive-фильтр в legacy `SymbolIndex` и в живо
 env вместо HTTP-гейта. Отложено: F-6 (разделить читаемый/индексируемый наборы),
 F-7 (DNS-rebinding при токене), C8 (валидация путей из индекса).
 
-**Pattern:** P-108-класс «фильтр закрывает ожидаемую позицию, а данные идут
+**Pattern:** P-109-класс «фильтр закрывает ожидаемую позицию, а данные идут
 соседним каналом» — три раунда: red-team нашёл переменную и регресс, ревью —
 алиас. Guard: `_sql_ident`/`_SAFE_ALIAS_RE` + 12 мутаций, `probe_cypher_alias_expr.py`.
+(Раньше здесь стоял P-108, уже занятый таймаутом `task.args/kwargs`.)

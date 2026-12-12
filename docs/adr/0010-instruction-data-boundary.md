@@ -79,3 +79,22 @@
 - `python -m src.remote_main` без токена не поднимается на LAN.
 - Откат: `git revert` коммита; флаг `MSCODEBASE_ALLOW_INSECURE_REMOTE=1` вместе
   с loopback-host возвращает локальное поведение без отката кода.
+
+## Follow-up 2026-12-12 — direct children профильного контейнера
+
+Ревью и red-team нашли, что «не контейнер профилей» проверялся только точным
+совпадением: `is_forbidden_root('C:/Users') == True`, но `C:/Users/Public` и
+`/home/other` проходили. Через WS `hello` такой root регистрировался, `change`
+клал текст в общий `LiveBuffer`, а `_ensure_project` создавал `.mscodebase` в
+чужом профиле. Guard в `is_forbidden_root` нормализует Win32 device-prefix,
+запрещает любой путь под контейнером профилей вне home, явно обрабатывает home
+под корнем ФС (`/home`, `/Users`) и failures closed; `SystemArtifacts` и `grep_code` делегируют в него же; UNC-корня (`\\host\share` и все варианты device-prefix) отклоняются
+по результату `resolve()`. Граница home/profile закрепляется на первом
+использовании процесса; `LiveBuffer` получает канонический ключ без второго
+resolve. `~/projects/x` и свой `%TEMP%` (под home) сохранены. Env-оверрайды и CLI
+(`install.py --clean/--doctor`, `MSCODEBASE_PROJECT_PATH`, `trust_boundary`)
+используют тот же общий guard и `safe_expanduser()` — копий проверки нет.
+
+**Откат:** `git revert` этого коммита (или удалить guard-ветки `is_forbidden_root`
+и delegated-вызовы перечисленных call-site'ов). Тесты останутся красными как
+документированная регрессия. Миграция данных не требуется.

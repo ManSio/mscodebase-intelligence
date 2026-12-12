@@ -171,88 +171,6 @@
 
 ---
 
-## 2026-11-11 — E73: что осталось открытым после снятия ложного отказа — 🟡
-
-- **Измерено на `sqlalchemy` (40 решаемых коммитов, база `8b62343`):** до фикса
-  пустых ответов 13; после — 6 восстановлены, 2 отказа законны, 4 промаха
-  ранжирования, 0 потерь от гейта доказательств.
-- **Законные отказы (2):** `749086adb0cc`, `049ed1db162a` — у обоих все
-  идентификаторы по нулям (`mapped_column.default_factory=0`,
-  `mapped_column.default=0`); это политика C (E69), не дефект.
-- **Промахи ранжирования (4):** `65ea6bee8214`, `98ad157d6334`, `975ffa7d77ee`,
-  `956a0235027e` — в ответе 8 строк, gold вне top-5.
-- **Заявленные «2 дропа evidence-gate» не воспроизвелись:** разница
-  bypass-прогона (8/13) против фикса (6/13) — это ровно те два случая с нулями.
-  Чтобы поймать отбрасывание строки самим гейтом, нужен замер с
-  инструментированием `kept` — он не делался.
-- **Перевывод:** `python experiments/false_abstain_2026_11/verify.py --corpus <bench>/sa-B
-  --repo <bench>/sqlalchemy --base 8b62343 --panel experiments/scale_2026_11/tasks.jsonl`
-  печатает per-task `hit@5` и список пустых; все id выше — его вывод
-  (`<bench>` — каталог с клонами, команды клонирования в
-  `experiments/bench_2026_11/REPORT.md`).
-
----
-
-## 2026-11-09 — pre-commit: `gate_cli.py --selftest` правит трекнутый манифест — 🟡
-
-- **Симптом:** после `git hook run pre-commit` изменён `tools/verification/denominator_manifest.json`
-  (9 строк `n_sig1`/`n_sig2`), хотя коммита не было.
-- **Root cause:** `scripts/gate_cli.py --selftest` прогоняет heldout-дефекты на РЕАЛЬНОМ
-  манифесте и сохраняет пересчитанные счётчики; `.githooks/pre-commit` вызывает его на каждом коммите.
-- **Следствие:** рабочее дерево грязное после каждого коммита; сгенерированные числа можно
-  закоммитить как ручные.
-- **Fix (сейчас):** изменения откатаны (`git checkout -- tools/verification/denominator_manifest.json`).
-- **Guard (нужно):** selftest на `tempfile`-копии манифеста + тест «после selftest
-  `git status --porcelain` по манифесту пуст».
-
----
-
-## 2026-11-08 — `investigate`: пять причин, почему E1 был отрицательным — 🟡 (четыре закрыты)
-Разбор сырых ответов (`experiments/xerj_2026_11/WHY.md`) вместо пересказа балла.
-
-**Закрыто:**
-- **Семантический канал не доходил до ответа.** `hybrid_search_async` отдаёт
-  `{text, metadata, final_score}`, путь лежит в `metadata`, код читал
-  `file_path`; `_merge` молча выбрасывает строки без файла. 0 хитов `search`
-  против 129 от остальных каналов на 24 задачах, без `degraded`.
-- **Сортировка по числу каналов** (`(len(channels), rank)`) — согласие как
-  первичный ключ; противоречило нашему же E3-правилу D. Теперь `(rank, channels)`.
-- **Несравнимые шкалы:** `final_score` 10.32 против веса определения 2.5 —
-  чанк, где символ лишь упомянут, обгонял его определение в 4 раза. Оценка стала
-  ранговой `1/(idx+1)`.
-- **Точное имя не искалось точным индексом:** `search_symbols("Signer")` на
-  itsdangerous возвращал `HMACAlgorithm`. Теперь первым идёт
-  `find_definitions` (def-first, как correct-file@1 у XERJ).
-- **Мелочи:** PascalCase не считался кодом (`token[1:]`), абсолютные и
-  относительные пути не схлопывались в одну строку, `defined`/`Who` тратили слоты.
-
-**Замер:** внешний корпус (2 пина, 12 задач) — definition rank-1: grep 0.222 →
-investigate 1.000; callers 0.000 у обоих (B ведёт самовызовом в файле определения,
-gold такие исключал). Свой E1: positive 0.438 → 0.786 (только починка канала) →
-0.625 (полная настройка); overall 0.522 → 0.545 → 0.500.
-
-**Открыто:**
-- Нужны два профиля весов по интенту (definition vs exploratory): def-first
-  выигрывает precision на внешнем корпусе и теряет recall на нашем. Решение не
-  принято — нужен прогон на обоих корпусах.
-- `find_definitions` иногда помечает место вызова как определение (P02:
-  `graph_rag.py:93`) — шум для `exact:` и callers-демоции.
-- При `exact: 0` инструмент всё равно печатает 8 «соседей»: по замороженному
-  правилу это ложное «нашёл». Кандидат — не печатать соседей без явного флага.
-
----
-
-## 2026-11-08 — CI `clean-state` иногда идёт 13m30s — 🟡
-Замер (не «по ощущениям»): job `128772053549` — 13m29s, job `128797932683` — 13m31s,
-остальные прогоны той же джобы — 2m10s. В логе второго прогона — **743.7 s тишины**
-внутри шага «Running full test suite (no filters, parallel)» (`--durations` там не
-печатался, поэтому какой тест — неизвестно). Причина не установлена; версия «медленный
-runner» не объясняет двух прогонов с точностью до 2 s.
-Сделано: `--durations=15` в `scripts/verify_clean_state.sh` (следующее повторение
-назовёт тест) и `timeout-minutes: 15 → 25` — иначе 13m31s при медленном раннере
-превращается в красный `main` без падения теста.
-
----
 
 ## 2026-12-05 — ревью/red-team фикс-сета: 2 закрыто, остальное в отдельные PR
 
@@ -298,3 +216,66 @@ runner» не объясняет двух прогонов с точностью
   дочерние llama-процессы, CRASH между parse и save. Помечено `⏳ untested`, не ✅.
 
 ---
+
+## 2026-12-12 — P-109 — соседний профиль проходил вместо HOME
+
+- **Закрыто:** `is_forbidden_root` проверял только точное совпадение с контейнером
+  профилей; `C:/Users/Public`, `/home/other` принимались как WS `hello` root и как
+  путь для `MSCODEBASE_DATA_DIR`/`MSCODEBASE_CHUNKS_DB`/`PROJECT_PATH`. Через
+  `hello`+`change` текст извне попадал в общий LiveBuffer, а `_ensure_project`
+  создавал `.mscodebase` в чужом профиле. Guard: direct children `home().parent`
+  в одном chokepoint; все 7 call-site'ов получают правило. `~/projects/x` и свой `%TEMP%`
+  не тронуты. ADR-0010 дополнен, план отката — удаление ветки guard'а.
+- **Полное закрытие класса:** нормализация `\\?\`/`\\.\` перед resolve, запрет любого
+  пути под профильным контейнером вне home, явные `/home`/`/Users` при home под
+  корнем ФС, fail-closed при ошибке вычисления границы, `SystemArtifacts` delegates
+  в общий guard (5 call-site'ов). Тесты: device, deep-path, POSIX root, registry
+  registration; 4 мутации красные.
+- **UNC закрыт:** `\\host\share` и `\\?\UNC\...` отклоняются в `is_forbidden_root`;
+  `grep_code` тоже проверяет root через общий guard. Fail-closed распространён на
+  `_forbidden_exact_roots()` (RuntimeError/OSError → True), добавлен тест.
+- **Волна 4:** граница home/profile закрепляется на первом использовании процесса
+  (`_profile_boundary`), сдвиг `USERPROFILE` после старта не меняет список чужих
+  профилей; `LiveBuffer.update(..., canonical=True)` не делает второй resolve;
+  `hello.dirty` и `change` кладут канонический ключ. UNC проверяется и по результату
+  `resolve()` — варианты `\\?\unc\`, `\\.\UNC\`, `//server/share` отклоняются.
+- **Волна 5/6:** все env-оверрайды (`MSCODEBASE_DATA_DIR`, `BASE_INDEX_DIR`,
+  `MSCODEBASE_CHUNKS_DB`) разворачивают `~user` ДО guard; для `BASE_INDEX_DIR`
+  `is_absolute()` проверяется ПОСЛЕ expanduser; TEMP/TMP закреплены в
+  `_profile_boundary` вместе с home; `canonical=True` покрыт ассертами и на
+  `hello.dirty`, и на `change`.
+- **Волна 12 (кросс-версионное ревью, Python 3.10/3.11):** raw-форма `//server/share`
+  отклоняется до `resolve()`; `grep_tool` проверяет корень до резолва (иначе
+  WinError 53); тесты `~user` патчат `safe_expanduser`, а не глобальный
+  `Path.expanduser` (ломал `Path.home()` и pin границы). 16 мутаций красные на
+  3.10/3.11, таргет зелёный на 3.10/3.11/3.14.
+- **Волна 11:** невалидный PYTHONPATH больше не роняет импорт: `_resolve_ext_root()`
+  ловит OSError/ValueError/RuntimeError и возвращает каталог исходников. Все 16
+  мутаций воспроизводятся скриптом `experiments/instruction-data-audit-2026-12-09/mutation_p109_all.py`
+  (на 3.10/3.11 — 16/16; на 3.14 два raw-UNC guards избыточны).
+- **Волна 10 (independent red-team, одобрено владельцем):** `ext_root` из PYTHONPATH
+  теперь вычисляется одним guard'ом в `project_resolution._resolve_ext_root()` —
+  он защищает и fallback проекта, и telemetry/log-пути в `server_factory`. Второй
+  red-обход: `_ext_root` env в `tools_reg.py` больше не добавляет чужой root в
+  список удаления (`_ext_root_indices_from_env()` с общим guard'ом).
+- **Волна 9 (independent red-team):** `MSCODEBASE_INSTALL_ROOT=~other/x` при полной
+  установке и `PYTHONPATH=<system root>` как `ext_root` больше не дают чужой/системный
+  корень: оба проходят через общий guard. UNKNOWN остаётся маркером; реальные
+  потребители не трактуют его как trusted. `⏳` — живая symlink-гонка между guard
+  и удалением (TOCTOU).
+- **Волна 8 (ревью/red-team):** `install.py --doctor/--clean` отдают вежливый отказ
+  (rc=2) вместо traceback; тест `_clean_refusal` использует существующий каталог
+  ОС (POSIX CI); `is_untrusted` fail-closed на `UNKNOWN`. Четыре «пропуска»
+  red-team в резолвере оказались ложными: все эти ветки уже проходят через
+  `_reject_self_index_target` → `is_forbidden_root`; дубли не добавлены, а
+  добавлены 4 инвариантных теста с мутацией chokepoint.
+- **Волна 7 (новый класс, расширено владельцем):** `safe_expanduser()` в общем слое
+  даёт чистый ValueError вместо RuntimeError; `MSCODEBASE_PROJECT_PATH` с
+  `trust_self_index=True` больше не обходит системный корень; `install.py --clean`
+  и `--doctor` используют общий guard и expanduser до проверки; `trust_boundary`
+  не доверяет чужим профилям. Тест на `change` ассертит и флаг, и канонический ключ.
+- **Осталось `⏳`:** повторный `resolve()` в read-пути `LiveBuffer.get/_drop` — живая
+  гонка symlink не ставилась; POSIX `/home/u1` с сиблингом `/home/u2` на
+  живом хосте; USERPROFILE до старта процесса (фактический home процесса).
+- ID P-108 уже занят таймаутом `task.args/kwargs`; globals реестр (`agent_docs/`)
+  требует отдельного разрешения на правку вне репозитория.
