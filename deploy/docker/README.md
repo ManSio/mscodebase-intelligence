@@ -42,8 +42,10 @@ curl -s http://127.0.0.1:8089/healthz   # {"status":"ok","service":"mscodebase-r
 
 ## Безопасность
 
-- `MSCODEBASE_REMOTE_TOKEN` обязателен для сети; пустой = access-gate выключен
-  (не выставлять в интернет без токена).
+- `MSCODEBASE_REMOTE_TOKEN` обязателен для сети. Пустой токен без
+  `MSCODEBASE_ALLOW_INSECURE_REMOTE=1` — отказ старта (`RemoteConfigError` в
+  `build_app`, `exit 2` в `main`); флаг разрешает только loopback-режим
+  (ADR-0010), bind по умолчанию — `127.0.0.1`.
 - Rate-limit на гейте: per-token (sha256) + per-IP, `MSCODEBASE_REMOTE_RATE_LIMIT_RPS`
   (default 30.0/сек на ключ). Circuit breaker на `/mcp` (5xx→503). `/healthz`
   освобождён (uptime-мониторинг).

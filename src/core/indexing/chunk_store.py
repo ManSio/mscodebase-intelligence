@@ -41,13 +41,14 @@ def get_chunks_db_path(project_path: Path | str) -> Path:
     if env:
         # Guard (red-team 2026-12-05): an env override must not bypass the
         # system-root boundary that the default path enforces below.
-        from src.core.utils.path_safety import is_forbidden_root
+        from src.core.utils.path_safety import is_forbidden_root, safe_expanduser
 
-        if is_forbidden_root(env):
+        expanded = safe_expanduser(env)
+        if is_forbidden_root(expanded):
             raise ValueError(
-                f"refusing MSCODEBASE_CHUNKS_DB under a system directory: {env}"
+                f"refusing MSCODEBASE_CHUNKS_DB under a system directory: {expanded}"
             )
-        return Path(env)
+        return expanded
     # Защита от записи индекса внутрь каталога ОС: хост может запустить сервер
     # с cwd=C:\Windows, и `.mscodebase/chunks.db` окажется в системном каталоге.
     from src.core.utils.path_safety import is_forbidden_root

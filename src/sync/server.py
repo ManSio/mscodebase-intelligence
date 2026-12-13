@@ -8,10 +8,12 @@
   Client → Server:
     {"type":"hello", "root":"<abs>", "repo_id":"<str>",
      "dirty":[{"abs_path":"<abs>", "content":"...", "version":N}]}
-    {"type":"change", "root":"<abs>", "abs_path":"<abs>",
-     "content":"...", "version":N, "client_id":"<str>"}
-    {"type":"save",  "root":"<abs>", "abs_path":"<abs>"}
-    {"type":"close", "root":"<abs>", "abs_path":"<abs>"}
+    {"type":"change", "abs_path":"<abs>", "content":"...", "version":N,
+     "client_id":"<str>"}
+    {"type":"save",  "abs_path":"<abs>"}
+    {"type":"close", "abs_path":"<abs>"}
+  Корень соединения задаётся один раз в `hello`; `root` в остальных сообщениях
+  игнорируется, а `abs_path` обязан лежать внутри него (ADR-0010).
   Server → Client:
     {"type":"registered", "root":"<abs>", "state":"READY|INDEXING|STARTING|FAILED"}
     {"type":"ack", "root":"<abs>", "abs_path":"<abs>", "version":N}
@@ -32,6 +34,7 @@
 from __future__ import annotations
 
 import asyncio
+import hmac
 import json
 import logging
 import os
@@ -55,6 +58,19 @@ _STATE_NAMES = {
     "FAILED": "FAILED",
     "UNINITIALIZED": "UNINITIALIZED",
 }
+
+
+def _is_within(path: str, root: Path) -> bool:
+    """True, если path лежит внутри root (после resolve, без следования за '..').
+
+    ADR-0010: клиент WS не выбирает, какой файл подменить. Корень известен из
+    hello этого же соединения; путь из данных проверяется против инструкции,
+    а не наоборот.
+    """
+    try:
+        return Path(path).resolve().is_relative_to(root.resolve())
+    except (OSError, ValueError):
+        return False
 
 
 class LiveSyncServer:
@@ -144,6 +160,25 @@ class LiveSyncServer:
                 websocket, {"type": "error", "message": f"root not a dir: {root}"}
             )
             return
+        # Корень выбирает клиент, поэтому containment без этой проверки
+        # самореферентен: `hello` с `C:/` делал «внутри корня» любой файл
+        # (red-team 2026-12-09). Системные корни, диск и домашний каталог — отказ.
+        from src.core.utils.path_safety import is_forbidden_root
+
+        if is_forbidden_root(root_path):
+            await self._send(
+                websocket,
+                {
+                    "type": "error",
+                    "message": f"hello: refusing system/drive/home root: {root_path}",
+                },
+            )
+            return
+        # Корень можно сменить повторным `hello` (VS Code при смене workspace
+        # folder делает именно это). Containment остаётся: он проверяется против
+        # корня, актуального для соединения, а системные корни отсекает
+        # is_forbidden_root ниже.
+        websocket.state.registered_root = root_path
         # Авто-регистрация проекта (roots-only: никакого self-index fallback).
         state = await self._ensure_project(root_path)
         await self._send(
@@ -152,8 +187,19 @@ class LiveSyncServer:
         # Ре-синхронизация несохранённых буферов после реконнекта (идемпотентно).
         for d in msg.get("dirty", []) or []:
             ap = d.get("abs_path")
-            if ap and d.get("content") is not None:
-                self._buffer.update(ap, d["content"], int(d.get("version", 0) or 0))
+            if not ap or d.get("content") is None:
+                continue
+            try:
+                resolved = Path(ap).resolve()
+            except (OSError, ValueError):
+                continue
+            if not resolved.is_relative_to(root_path.resolve()):
+                continue
+            # Same canonical key as `_on_change`: no second resolve with a
+            # possibly swapped symlink inside LiveBuffer._norm.
+            self._buffer.update(
+                str(resolved), d["content"], int(d.get("version", 0) or 0), canonical=True
+            )
         logger.info(f"[live-sync] hello: project {root_path.name} → {state}")
 
     async def _on_change(self, websocket: WebSocket, msg: dict) -> None:
@@ -162,7 +208,20 @@ class LiveSyncServer:
         version = int(msg.get("version", 0) or 0)
         if not ap or content is None:
             return
-        applied = self._buffer.update(ap, content, version)
+        root = getattr(websocket.state, "registered_root", None)
+        try:
+            resolved = Path(ap).resolve()
+        except (OSError, ValueError):
+            resolved = None
+        # Resolve once and use the canonical string for the overlay key: a
+        # second resolve inside LiveBuffer could follow a swapped symlink.
+        if root is None or resolved is None or not resolved.is_relative_to(root.resolve()):
+            await self._send(
+                websocket,
+                {"type": "error", "message": "change: abs_path outside registered root"},
+            )
+            return
+        applied = self._buffer.update(str(resolved), content, version, canonical=True)
         if applied:
             # Подтверждаем только применённую версию (для диагностики клиента).
             await self._send(
@@ -176,19 +235,27 @@ class LiveSyncServer:
 
     async def _on_save(self, websocket: WebSocket, msg: dict) -> None:
         ap = msg.get("abs_path")
-        root = msg.get("root")
         if not ap:
+            return
+        root = getattr(websocket.state, "registered_root", None)
+        if root is None or not _is_within(ap, root):
+            await self._send(
+                websocket,
+                {"type": "error", "message": "save: abs_path outside registered root"},
+            )
             return
         # 1) Сбрасываем оверлей: теперь диск — авторитет.
         self._buffer.drop(ap)
         # 2) Дебаунс-обновление постоянного индекса (как notify_change, но
         #    без спама на каждый клик — событие save уже редкое).
-        if root:
-            await self._reindex_file(Path(root).resolve(), Path(ap).resolve())
+        # Корень берём зарегистрированный, а не из сообщения: клиент не выбирает,
+        # какой проект переиндексировать (ADR-0010).
+        await self._reindex_file(root, Path(ap).resolve())
 
     async def _on_close(self, websocket: WebSocket, msg: dict) -> None:
         ap = msg.get("abs_path")
-        if ap:
+        root = getattr(websocket.state, "registered_root", None)
+        if ap and root is not None and _is_within(ap, root):
             # Несохранённое содержимое потеряно (редактор закрыл файл) — держать
             # в оверлее незачем.
             self._buffer.drop(ap)
@@ -235,9 +302,11 @@ class LiveSyncServer:
 
     def _auth_ok(self, websocket: WebSocket) -> bool:
         if not self._token:
-            return True  # auth выключен (localhost)
+            return True  # auth выключен (localhost; см. ADR-0010)
         auth = websocket.headers.get("authorization", "")
-        return auth == f"Bearer {self._token}"
+        return hmac.compare_digest(
+            auth.encode("utf-8"), f"Bearer {self._token}".encode("utf-8")
+        )
 
     @staticmethod
     async def _send(websocket: WebSocket, obj: dict) -> None:

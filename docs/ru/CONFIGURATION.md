@@ -100,6 +100,7 @@ dense-пути и LSP.
 | `MSCODEBASE_ONNX_PROVIDER` | — | Принудительно задать конкретный execution provider ONNX |
 | `ONNX_FIXED_PADDING` | `0` | `512` возвращает прежнюю фиксированную ширину входов ONNX (совместимость со старым индексом); `0` — padding по батчу (быстрее) |
 | `MSCODEBASE_REMOTE_TOKEN` / `_REMOTE_RATE_LIMIT_RPS` | — | Аутентификация и лимит частоты для удалённого провайдера |
+| `MSCODEBASE_ALLOW_INSECURE_REMOTE` | — | `1` разрешает remote **без токена только на loopback** (ADR-0010); на других адресах запуск отклоняется |
 | `MSCODEBASE_LANGUAGE_PACK` | `false` | Включить tree-sitter-language-pack (скачивает парсеры при первом использовании) |
 
 ## 6. Безопасность и доверие

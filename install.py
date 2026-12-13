@@ -95,6 +95,26 @@ def resolve_install_root() -> Path:
     return LEGACY_INSTALL_ROOT
 
 
+def install_root_refusal() -> str:
+    """Refuse a foreign/system install root before any copy or delete (P-109).
+
+    `resolve_install_root()` runs at import time and only expands the path.
+    The destructive steps live in main(), so the guard belongs there too.
+    """
+    raw = os.environ.get("MSCODEBASE_INSTALL_ROOT", "").strip()
+    if not raw:
+        return ""
+    from src.core.utils.path_safety import is_forbidden_root, safe_expanduser
+
+    try:
+        resolved = safe_expanduser(raw).resolve()
+    except (OSError, ValueError) as exc:
+        return f"cannot expand MSCODEBASE_INSTALL_ROOT: {exc}"
+    if is_forbidden_root(resolved):
+        return "system or foreign root"
+    return ""
+
+
 INSTALL_ROOT = resolve_install_root()
 ZED_EXT_DIR = INSTALL_ROOT  # legacy alias: the Zed extension reads this tree
 VENV_DIR = ZED_EXT_DIR / "venv"
@@ -1030,12 +1050,21 @@ def _data_root_readonly() -> Path:
     BASE_INDEX_DIR → платформенный default. Отличие только одно: doctor/clean
     не должны создавать пустые каталоги, поэтому mkdir здесь не вызывается.
     """
+    from src.core.utils.path_safety import is_forbidden_root, safe_expanduser
+
     env = os.getenv("MSCODEBASE_DATA_DIR", "").strip()
     if env:
-        return Path(env).expanduser()
+        expanded = safe_expanduser(env)
+        if is_forbidden_root(expanded):
+            raise ValueError(f"refusing MSCODEBASE_DATA_DIR under a system directory: {expanded}")
+        return expanded
     legacy = os.getenv("BASE_INDEX_DIR", "").strip()
-    if legacy and Path(legacy).is_absolute():
-        return Path(legacy).expanduser()
+    if legacy:
+        expanded = safe_expanduser(legacy)
+        if expanded.is_absolute():
+            if is_forbidden_root(expanded):
+                raise ValueError(f"refusing BASE_INDEX_DIR under a system directory: {expanded}")
+            return expanded
     if IS_WINDOWS:
         return Path(os.environ.get("LOCALAPPDATA", "")) / "mscodebase"
     xdg = os.environ.get("XDG_CACHE_HOME", "").strip()
@@ -1185,7 +1214,11 @@ def _doctor_report(project: Path) -> dict:
 
 def _doctor_cli(argv: list[str]) -> int:
     project = Path.cwd()
-    report = _doctor_report(project)
+    try:
+        report = _doctor_report(project)
+    except ValueError as exc:
+        print(f"❌ {exc}", file=sys.stderr)
+        return 2
     if "--json" in argv:
         print(json.dumps(report, indent=2, ensure_ascii=False))
         return 0
@@ -1241,6 +1274,10 @@ def _clean_refusal(path: Path) -> str:
         return "filesystem root"
     if resolved == Path.home().resolve():
         return "home directory"
+    from src.core.utils.path_safety import is_forbidden_root
+
+    if is_forbidden_root(resolved):
+        return "system or foreign root"
     return ""
 
 
@@ -1251,8 +1288,13 @@ def _clean_cli(argv: list[str]) -> int:
     assume_yes = "--yes" in argv or "-y" in argv
     as_json = "--json" in argv
 
+    try:
+        targets = _clean_targets(project)
+    except ValueError as exc:
+        print(f"❌ {exc}", file=sys.stderr)
+        return 2
     plan = []
-    for name, path in _clean_targets(project):
+    for name, path in targets:
         size, files = _usage(path)
         plan.append(
             {
@@ -1301,7 +1343,12 @@ def _clean_cli(argv: list[str]) -> int:
 
     remaining = 0
     remaining_detail = []
-    for name, path in _clean_targets(project):
+    try:
+        remaining_targets = _clean_targets(project)
+    except ValueError as exc:
+        print(f"❌ {exc}", file=sys.stderr)
+        return 2
+    for name, path in remaining_targets:
         size, _files = _usage(path)
         remaining += size
         if size:
@@ -1445,6 +1492,10 @@ def _utf8_stdout() -> None:
 def main() -> int:
     argv = sys.argv[1:]
     _utf8_stdout()
+    refusal = install_root_refusal()
+    if refusal:
+        print(f"❌ refusing MSCODEBASE_INSTALL_ROOT: {refusal}", file=sys.stderr)
+        return 2
     mode = _mode_from_argv(argv)
     if mode == "--help":
         sys.exit(_print_help())

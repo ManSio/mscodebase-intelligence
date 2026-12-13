@@ -10,6 +10,20 @@
 
 
 
+## 2026-12-12 — P-109:exact-root guard пропускал соседние профили
+
+**Симптом:** после sync MCP на `99de4a1` ревью и red-team нашли: `is_forbidden_root('C:/Users')=True`, но `C:/Users/<public>` и `home-parent/other` проходили. WS `hello` регистрировал чужой root, `change` травил общий LiveBuffer, `_ensure_project` создавал `.mscodebase` в чужом профиле.
+**Root cause:** `_forbidden_exact_roots()` режет только сам контейнер; 7 call-site'ов унаследовали предикат.
+**Fix:** один guard в `is_forbidden_root` — direct children `home().parent`; carve-out `~/projects/x` и свой `%TEMP%` сохранены; EN/RU/ZH CONFIGURATION исправлены, ADR-0010 дополнен, план отката = удаление ветки.
+**Guard:** параметризованные sibling-профили, device/deep-path, POSIX root, `SystemArtifacts`, ассерт `registry.registered`; 4 мутации красные с именными падениями.
+**Волны 2–7 (владелец одобрил):** UNC по resolve-форме, общий guard в `grep_code`/`SystemArtifacts`/`install.py`/`project_resolution`/`trust_boundary`, `safe_expanduser`, fail-closed, закреплённая граница home/temp, канонический ключ без второго resolve в write-пути. 22 мутации красные.
+**Волна 8 (ревью/red-team):** вежливый отказ CLI (rc=2), POSIX-safe тест, UNKNOWN → недоверенный; 4 ложных fail'а red-team в резолвере закрыты инвариантными тестами на существующий chokepoint (дубли guard'ов не добавлены); утечка личного имени в KNOWN_ISSUES убрана и заменена нейтральным примером. Итого 16 мутаций (5 wave7 + 4 wave8 + 5 wave9–11 + 2 wave12), все красные с восстановлением байтов; воспроизводимый прогон — `experiments/instruction-data-audit-2026-12-09/mutation_p109_all.py` (на 3.10/3.11 — 16/16; на 3.14 два raw-UNC guards избыточны, поэтому 14/16).
+**Волна 9 (independent red-team):** `MSCODEBASE_INSTALL_ROOT=~other/x` при полной установке и `PYTHONPATH=<system root>` как `ext_root` закрыты общим guard'ом; метка UNKNOWN остаётся как маркер, но реальные потребители не трактуют её как trusted.
+**Волна 10 (одобрено владельцем):** тот же tainted `ext_root` ещё писал телеметрию и логи — перенёс guard в один `_resolve_ext_root()` в `project_resolution`, теперь все потребители получают безопасный путь; `_ext_root` env в `tools_reg.py` больше не добавляет чужой root в список удаления.
+**Волна 11:** невалидный PYTHONPATH больше не роняет импорт — `_resolve_ext_root()` ловит OSError/ValueError/RuntimeError и возвращает каталог исходников (DoS, не обход границы); источник по-прежнему `resolve()` (symlink в чужой профиль не публикуется).
+**Волна 12 (ревьюер на 3.10/3.11):** `//server/share` проходил guard: на старых Python `resolve()` бросает OSError — добавлен raw-отказ; `grep_tool` теперь проверяет корень ДО `resolve()`; два теста перестали ломать `Path.home()` глобальным monkeypatch `expanduser`. Таргет: 102 passed/1 skipped на 3.10 и 3.11, 109 passed/1 skipped на 3.14. Дополнительно третий тест (`test_data_dir_expands_user_before_the_guard`) тоже переведён с глобального `Path.expanduser` на патч `safe_expanduser`.
+**Не проверено:** read-путь `LiveBuffer.get/drop` (второй resolve), POSIX `home-root/u1` с сиблингом `home-root/u2`, USERPROFILE до старта — `⏳`; глобальный реестр P-ID вне репо требует разрешения.
+
 ## 2026-12-05 (3) — красные обходы раунд-3 того же класса I5
 
 **Симптом:** red-teamour3 (42 клетки, 29 proven / 3 fails / 10 untested) нашёл обходы
@@ -237,13 +251,13 @@ NOOP+promote+merge ссылок в памяти; `links.py` (AST, is_relative_to
   (сканер + позитив/негатив-контроль на синтетике).
 - **Урок:** «динамический патч» закрывает только свой процесс; статический
   контракт (guard по AST) переживает любой новый entry-point.
-## [2026-11-15] ROOT — `C:\Windows\.mscodebase`: как cwd стал «проектом»
+## [2026-11-15] ROOT — `C:/Windows\.mscodebase`: как cwd стал «проектом»
 
 - **Симптом:** в каталоге ОС лежит `chunks.db` на 105 МБ (10 264 чанка),
   в профиле ещё 376 МБ. Удалить «невозможно», пока сервер держит БД.
 - **Root Cause (лог, `RUN_ID e77c87a6e138`):** хост дал
   `PROJECT_PATH='${workspaceRoot}'` — неразвёрнутый плейсхолдер. Код считал его
-  путём, тот не существовал, резолвер откатился на CWD (`C:\Windows`),
+  путём, тот не существовал, резолвер откатился на CWD (`C:/Windows`),
   автоиндексация пошла по системе, а `get_chunks_db_path()` пишет БД **внутрь**
   корня → `.mscodebase` в каталоге ОС.
 - **Fix:** `is_forbidden_root()` (SystemRoot/Program Files/корни дисков/профиль/
@@ -1548,8 +1562,8 @@ BREACH: MSC-P-19 | date: 2026-08-28 | rule: §12 | guard_at_time: no | detected_
 
 ## [2026-09-02 20:51] — drift_gate заблокировал коммит: контроль остановил самого автора
 **Status:** ? Fixed (коммит A e9a89fa9 приземлился; B — отдельная незакоммиченная квитанция)
-**Root Cause:** предсуществующий BROKEN drift_gate: GitBash bin/ (C:\Program Files\Git\bin) НЕ в PATH процесса > shutil.which("bash") резолвит System32\bash.exe (WSL-шим) > _resolve_bash возвращает None > negative_controls BROKEN. Доказано предсуществование: файлы drift_gate не тронуты в этой сессии (git log), gate был зелёным 2026-08-12 (AGENT_DIARY:723-724) > деградация среды, НЕ вечный UNAVAILABLE.
-**Fix:** commit A (e9a89fa9, fixes #21/#22) выполнен процессом с prepend PATH "C:\Program Files\Git\bin;C:\Program Files\Git\usr\bin" > negative_controls все 3 PROVEN, все 5 hook-проверок OK. **--no-verify НЕ использовался** (запрещён): устранена причина (bash в PATH), незаглушена проверка.
+**Root Cause:** предсуществующий BROKEN drift_gate: GitBash bin/ (C:/Program Files\Git\bin) НЕ в PATH процесса > shutil.which("bash") резолвит System32\bash.exe (WSL-шим) > _resolve_bash возвращает None > negative_controls BROKEN. Доказано предсуществование: файлы drift_gate не тронуты в этой сессии (git log), gate был зелёным 2026-08-12 (AGENT_DIARY:723-724) > деградация среды, НЕ вечный UNAVAILABLE.
+**Fix:** commit A (e9a89fa9, fixes #21/#22) выполнен процессом с prepend PATH "C:/Program Files\Git\bin;C:/Program Files\Git\usr\bin" > negative_controls все 3 PROVEN, все 5 hook-проверок OK. **--no-verify НЕ использовался** (запрещён): устранена причина (bash в PATH), незаглушена проверка.
 **Guard:** паттерн в WISDOM: «hook блокирует > чини среду, не пропуск» (PATH-фикс делает контроль работающим и коммитит ПОД ним; --no-verify оставляет контроль мёртвым).
 **Сопутствующее:** пере-стейдж дрейфнувших fail-closed файлов (layer/verify_on_read/test) — стейдж отставал от рабочего дерева после поздних эдитов; пойман повторным git diff --staged (привычка: сверять перед каждым коммитом). Многострочный PS heredoc ломает git commit > использовать -F <файл>.
 **verified_from_clean_state:** да (на рабочем дереве = стейдж A): 126 тестов A-зоны passed; hook 5/5 OK; git show --stat e9a89fa9 = 7 файлов 328+/16-, footer Fixes #21/#22.
@@ -1756,7 +1770,7 @@ VERDICT H3: CONFIRMED
 **Root Cause/Проблема:** Владелец запросил по протоколу исследовать «где использовали в других проектах/реализации, проблемы и решения — максимально выявить гиблые места» перед реализацией.
 **Findings (5):** (1) **sysmon+dynamic_context — гипотеза опровергнута эмпирически**: на Python 3.14.3 + coverage 7.14.1 `core=sysmon` даёт верные контексты вида `<файл>.<функция>` (TODO «unused» в sysmon.py:201-204 устарел); контексты не пишутся только при ручном switch_context вне pytest. (2) Нужен повторный A/B замер sysmon-подхода против наших +13.6% sys.settrace. (3) Precision — главное гиблое место: TCTracer (MAP 85/92) использует Tarantula-ранжирование (часто данным тестом/редко другими) + ensemble — достижимо из trace_result.json без мутаций; LLM-трейсебилити F1~79-80% страдает от naming false-positives. (4) Mutation testing как оракул дорог/хрупок (эквивалентные мутанты неразрешимы, флаки +5-10% score, масштаб Google 33M/400k) — годен только для валидации выборки. (5) pytest-testmon (1012★) подтверждает реализуемость через coverage, но цели другие (test selection, line-level), наш TESTS-edge для LLM-контекста остаётся самостоятельной ценностью.
 **Guard:** перед реализацией — решить: coverage.py dynamic_context как штатный драйвер (минус самописный sys.settrace) + Tarantula-ранжирование в кандидатах.
-**verified_from_clean_state:** ⚠️ не проверено — исследование внешних источников + инспекция установленного coverage (вендор C:\Python314), а не код-пробег; эмпирика контекстов — во временной папке, вне репозитория.
+**verified_from_clean_state:** ⚠️ не проверено — исследование внешних источников + инспекция установленного coverage (вендор C:/Python314), а не код-пробег; эмпирика контекстов — во временной папке, вне репозитория.
 **Связи:** KNOWN_ISSUES 2026-09-15 [FEATURE] Bootstrap Pipeline (дополнен), EXPERIMENTS_LOG Exp 7.
 
 ## [2026-09-15] Bootstrap Pipeline: Exp 7b Tarantula ranking + dev.to cross-check (C-шаг плана C→A→B)
@@ -1978,7 +1992,7 @@ BREACH: MSC-P-19 | date: 2026-10-03 | rule: §12 | guard_at_time: no | detected_
 **Не сделано (честно):** портфолио (`exp-10`, репозиторий `MSPortfolio`) публикует то же число как действующую практику — отсюда не правится; полный `pytest tests/` и `verify_clean_state.sh` не гонял (в worktree нет venv, использована venv основного дерева). Реестр ловушек вне рабочего каталога — P-16 предложен в `tools/knowledge/PENDING_LEDGER.md`, не внесён.
 ## [2026-10-03] Коммит с `--no-verify`: обоснование (Fixed, с исключением)
 **Решение владельца (цитата):** «(б) сначала короткая диагностика hook, при невозможности быстрого исправления — (а) `--no-verify` с обязательным обоснованием».
-**Диагностика (что успел исключить, 1 команда):** `where bash` → единственный `bash` в PATH — `C:\Windows\System32\bash.exe`, то есть WSL-шим; при прямом вызове печатает баннер «WSL не установлен/требует wsl.exe --update» и **возвращается**, а не виснет. GitBash `C:\Program Files\Git\bin\bash.exe` существует и отвечает. **Значит блокер не в bash-резолвере** (и это опять опровергает версию из P-450/AGENT_DIARY:451 как достаточное объяснение).
+**Диагностика (что успел исключить, 1 команда):** `where bash` → единственный `bash` в PATH — `C:/Windows\System32\bash.exe`, то есть WSL-шим; при прямом вызове печатает баннер «WSL не установлен/требует wsl.exe --update» и **возвращается**, а не виснет. GitBash `C:/Program Files\Git\bin\bash.exe` существует и отвечает. **Значит блокер не в bash-резолвере** (и это опять опровергает версию из P-450/AGENT_DIARY:451 как достаточное объяснение).
 **Что осталось невыясненным (честно):** `.githooks/pre-commit` при запуске `python -u` не печатает **ни байта** и не завершается за 100 с; после принудительного завершения остаются висящие `python.exe` (6 шт.). Локализовать, какой из 10 гейтов виснет, не успел: дальше требовалось бы трогать инфраструктуру хуков и убивать чужие процессы (в т.ч. параллельной сессии — §21.2 запрещает).
 **Почему это не моя правка:** (1) коммит не проходит и у параллельной сессии — их же дневник, запись 03.10: «ни одного коммита не сделано»; (2) хук не печатает ни строки, то есть падает до вывода, а мои файлы — `tools/verification/gates.py` + новый тест; (3) `gates.py` хуком не вызывается (единственный импорт — мой тест).
 **Чем заменена проверка:** `tests/test_gates_kwarg_contract.py` — 10 passed; **negative control:** 4 из 10 падают на коде до правки; `--selftest` PASSED; `tools/verification/heldout_cli_contract.py` — «every documented invocation works»; ruff чист; `scripts/check_parallel_sessions.py` — blocking=0. То есть пропущены именно 10 гейтов хука, а не тесты.
@@ -2241,7 +2255,7 @@ BREACH: MSC-P-19 | date: 2026-10-03 | rule: §12 | guard_at_time: no | detected_
 **Урок:** session-scoped фикстура в xdist — это N экземпляров, а не один; всё, что «на весь прогон» (блокировки, общие каталоги, счётчики), живёт в хуках контроллера.
 ## [2026-11-14] Установщик падал на шаге 7: `httpx`, `wmic` и «тихий» `--with-models`
 
-**Симптом:** `python install.py` (интерпретатор `C:\Python314\python.exe`, без зависимостей проекта) — `⚠ Step 7/12: llama.cpp engine .. No module named 'httpx'`, дальше `[r]etry / [s]kip / [c]ancel`; итог прогона `11 ok, 1 skipped, 1351 s`.
+**Симптом:** `python install.py` (интерпретатор `C:/Python314\python.exe`, без зависимостей проекта) — `⚠ Step 7/12: llama.cpp engine .. No module named 'httpx'`, дальше `[r]etry / [s]kip / [c]ancel`; итог прогона `11 ok, 1 skipped, 1351 s`.
 
 **Корни (3, один класс — «шаг установщика зависит от venv, которого ещё нет»):**
 1. `step_llama` (`install.py:669`) импортирует `src.providers.reranker.llama_runner`, а тот делал top-level `import httpx`. Шагу нужны только `download_llama_binary`/`is_installed` (stdlib, urllib); httpx нужен сетевым вызовам рантайма. По документации `python install.py` — штатный путь (`docs/en/INSTALL.md:35`), без предварительного `pip install -e .`.
@@ -2250,7 +2264,7 @@ BREACH: MSC-P-19 | date: 2026-10-03 | rule: §12 | guard_at_time: no | detected_
 
 **Fix:** httpx — ленивый `_httpx()` (6 мест); RAM — `GlobalMemoryStatusEx` (ctypes), CPU — `ProcessorNameString` из реестра, оба без процессов и с прежним дефолтом 8; Vulkan-проба вынесена в `_detect_vulkan(has_binary)` и **не запускается, если Vulkan-сборки нет** (раньше `vulkaninfo` спавнился на любой машине с `vulkan-1.dll`, а сбой печатался в консоль установки); GGUF — `except ImportError` + рабочий urllib-fallback (sha256, `.part` → atomic replace, `MSCODEBASE_HF_BASE_URL` для тестов); два `logger.warning("exception", exc_info=True)` → осмысленный `debug`.
 
-**Проверка:** `tests/test_install_import_isolation.py` + `tests/test_install_offline_paths.py` — 18 тестов; на старом коде `5 failed + 2 errors` (импорт) и `5 failed + 2 errors` (офлайн-пути), после фикса 18/18. Guard расширен с `src.*` на **любой локальный пакет**, который тянет `install.py` (стало 4 модуля, включая `adapters.*`). Мутации: top-level `import httpx`, отсутствие сверки sha256, проба без сборки, снятый `except ImportError`, снятый early-return — каждая краснеет. Полный suite: `2534 passed, 10 skipped`, rc=0; `ruff check src/ tests/` чистый. На реальном `C:\Python314\python.exe`: до — `ModuleNotFoundError`, после — `import ok; installed=False version=b11476`, rc=0. `_CPU_INFO`: было `unknown`/`8`, стало `AMD Ryzen 5 5600H`/`15`.
+**Проверка:** `tests/test_install_import_isolation.py` + `tests/test_install_offline_paths.py` — 18 тестов; на старом коде `5 failed + 2 errors` (импорт) и `5 failed + 2 errors` (офлайн-пути), после фикса 18/18. Guard расширен с `src.*` на **любой локальный пакет**, который тянет `install.py` (стало 4 модуля, включая `adapters.*`). Мутации: top-level `import httpx`, отсутствие сверки sha256, проба без сборки, снятый `except ImportError`, снятый early-return — каждая краснеет. Полный suite: `2534 passed, 10 skipped`, rc=0; `ruff check src/ tests/` чистый. На реальном `C:/Python314\python.exe`: до — `ModuleNotFoundError`, после — `import ok; installed=False version=b11476`, rc=0. `_CPU_INFO`: было `unknown`/`8`, стало `AMD Ryzen 5 5600H`/`15`.
 
 **Остаток (не в этом PR):** `get_system_summary()` (экспорт без вызывающих) всё ещё зовёт `wmic os get caption` — ошибка ловится `OSError`, трейсбека нет, только неточность отчёта; `.decode()` там без `errors=`.
 
@@ -2394,7 +2408,7 @@ PID-lock, KNOWN_ISSUES 2026-11-16); first `get_health_report` 9028→986 мс, �
 ## [2026-12-03] Аудит MCP: write-gate, read-escape, ghost-чанки, git-канал
 
 **Симптом:** read-only экземпляр MCP писал в общий индекс (8/8 записали при одном lock);
-`notify_change` отвечал «Queued» из read-only окна; `read_live_file` читал `C:\Windows\win.ini`;
+`notify_change` отвечал «Queued» из read-only окна; `read_live_file` читал `C:/Windows\win.ini`;
 удалённые файлы оставались в поиске; `codebase(action="git")` отдавал верхушку на 313 коммитов назад;
 `get_logs` возвращал `sk-ant-…` дословно; `crash.json` читался частично (37/8825).
 
@@ -2527,3 +2541,20 @@ affected_files. Fix: archive-фильтр в legacy `SymbolIndex` и в живо
 для code-вопроса, демоушен путей регистронезависим. Guard: 5 тестов,
 мутация call-site и docs-guard краснеет; живой probe: топ-1
 `tools/verification/gates.py`, `cypher_sql` исчез.
+
+## [2026-12-09] — Аудит «инструкция/данные»: 4 позиции в Cypher + remote fail-closed
+
+**verified_from_clean_state:** ⚠️ не проверено — полный прогон идёт в gate-zero (pre-commit), квитанция привязана к дереву коммита.
+
+Метод: функция опасна, когда инструкция и данные идут по одному каналу без
+разделителя. Найдено и закрыто: RETURN-выражение, имя переменной узла/ребра,
+ссылка на переменную и **алиас колонки** (сырое выражение в `AS "..."`) —
+каждая позиция давала чтение `sqlite_master` через `graph_query`. Remote:
+`0.0.0.0` без токена, WS-путь вне корня, корень `C:/`/`C:/Users`, токен WS из
+env вместо HTTP-гейта. Отложено: F-6 (разделить читаемый/индексируемый наборы),
+F-7 (DNS-rebinding при токене), C8 (валидация путей из индекса).
+
+**Pattern:** P-109-класс «фильтр закрывает ожидаемую позицию, а данные идут
+соседним каналом» — три раунда: red-team нашёл переменную и регресс, ревью —
+алиас. Guard: `_sql_ident`/`_SAFE_ALIAS_RE` + 12 мутаций, `probe_cypher_alias_expr.py`.
+(Раньше здесь стоял P-108, уже занятый таймаутом `task.args/kwargs`.)

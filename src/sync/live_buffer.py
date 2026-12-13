@@ -62,14 +62,18 @@ class LiveBuffer:
         self._seq = 0
 
     # ─── Публичный API ─────────────────────────────────────────────
-    def update(self, abs_path: str, content: str, version: int) -> bool:
+    def update(
+        self, abs_path: str, content: str, version: int, *, canonical: bool = False
+    ) -> bool:
         """Применяет изменение из редактора.
 
         Returns:
             True — применено (свежая/равная версия); False — отклонено (старая
             версия пришла позже свежей, гонка вне очереди).
         """
-        key = self._norm(abs_path)
+        # The WS layer already resolved the path once; resolving again here
+        # would reopen a symlink TOCTOU window (P-109 wave 3).
+        key = abs_path if canonical else self._norm(abs_path)
         with self._lock:
             existing = self._entries.get(key)
             if existing is not None and version < existing.version:

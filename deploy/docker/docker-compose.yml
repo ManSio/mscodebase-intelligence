@@ -4,7 +4,8 @@
 # Полный мульти-контейнер с llama-server (embedder/reranker, Вариант C) — follow-up.
 #
 # Перед запуском: скопировать .env.example -> .env и задать MSCODEBASE_REMOTE_TOKEN
-# (обязателен для remote; без него access-gate выключен — небезопасно в сети).
+# (обязателен для remote; пустой токен без MSCODEBASE_ALLOW_INSECURE_REMOTE=1 —
+# отказ старта, ADR-0010).
 #   docker compose -f deploy/docker/docker-compose.yml up -d
 
 services:

@@ -613,6 +613,59 @@ class TestCypherErrors:
         assert "error" in result
         assert "Unsupported function" in result["error"]
 
+    def test_backtick_identifier_is_not_pasted_into_sql(self, executor):
+        """ADR-0010 (F-4): backtick-идентификатор не становится SQL-текстом.
+
+        До фикса `_property_ref_to_sql` возвращал неизвестный ref как есть, и он
+        попадал в SELECT: payload читал sqlite_master через `graph_query`.
+        """
+        result = executor.execute(
+            "MATCH (n) RETURN `(SELECT group_concat(name) FROM sqlite_master)`"
+        )
+        assert "error" in result
+        assert "Unsupported identifier" in result["error"]
+        # Схема не должна утечь даже в текст ошибки.
+        assert "sqlite_autoindex" not in result["error"]
+
+    def test_backtick_variable_is_not_pasted_into_from(self, executor):
+        """ADR-0010: имя переменной узла тоже не становится SQL-текстом.
+
+        `alias = node_vars.get(var, var)` подставлял backtick-строку в
+        FROM/JOIN; payload ниже читал sqlite_master (red-team 2026-12-09).
+        """
+        var = "x JOIN (SELECT group_concat(name) AS name FROM sqlite_master) AS z ON 1=1"
+        result = executor.execute(f"MATCH (`{var}`) RETURN z.name")
+        assert "error" in result
+        assert "Invalid node variable" in result["error"]
+        assert "sqlite_autoindex" not in str(result)
+
+    def test_return_expression_is_not_pasted_into_alias(self, executor):
+        """Ревью 2026-12-09 (blocker): сырое RETURN-выражение не идёт в AS "...".
+
+        Payload начинается с count(m) (проходит трансляцию), содержит ".",
+        закрывал кавычку алиаса и открывал UNION SELECT из sqlite_master.
+        """
+        payload = (
+            'MATCH (m) RETURN `count(m) x.y", 1 FROM nodes AS m UNION '
+            'SELECT sql, 2 FROM sqlite_master /*`'
+        )
+        result = executor.execute(payload)
+        dumped = str(result)
+        assert "CREATE TABLE" not in dumped
+        assert "sqlite_master" not in dumped
+
+    def test_return_star_still_allowed(self, executor):
+        """`RETURN *` — валидная форма и не должна попадать под allowlist."""
+        result = executor.execute("MATCH (n) RETURN * LIMIT 2")
+        assert "error" not in result
+        assert len(result["results"]) == 2
+
+    def test_bare_identifier_is_still_allowed(self, executor):
+        """Обратная сторона фикса: ORDER BY name (голый идентификатор) работает."""
+        result = executor.execute("MATCH (n) RETURN n.name ORDER BY name LIMIT 3")
+        assert "error" not in result
+        assert len(result["results"]) == 3
+
     def test_multiarg_function_returns_syntax_error(self, executor):
         """C4: cycle(a, b) — явная SyntaxError вместо молчаливой потери аргумента."""
         result = executor.execute("MATCH (a) RETURN cycle(a, b)")

@@ -15,6 +15,24 @@ from src.utils.i18n import _
 logger = logging.getLogger("MSCodeBase.Intelligence")
 
 
+def _ext_root_indices_from_env() -> Optional[Path]:
+    """P-109: `_ext_root` must not add a foreign root to the delete list."""
+    import os
+
+    from src.core.utils.path_safety import is_forbidden_root, safe_expanduser
+
+    raw = os.environ.get("_ext_root", "").strip()
+    if not raw:
+        return None
+    try:
+        resolved = safe_expanduser(raw).resolve()
+    except (OSError, ValueError):
+        return None
+    if is_forbidden_root(resolved):
+        return None
+    return resolved / ".codebase_indices"
+
+
 def register_intelligence_tools(mcp_app, intel_layer):
     """
     Регистрирует 16 инструментов Intelligence Layer в MCP сервере.
@@ -116,11 +134,9 @@ def register_intelligence_tools(mcp_app, intel_layer):
 
                         _targets = [get_index_dir(intel_layer.project_path)]
                         _targets += legacy_project_dirs(intel_layer.project_path)
-                        ext_root = __import__('os').environ.get('_ext_root', '')
-                        if ext_root:
-                            _targets.append(
-                                __import__('pathlib').Path(ext_root) / '.codebase_indices'
-                            )
+                        _ext_root_indices = _ext_root_indices_from_env()
+                        if _ext_root_indices is not None:
+                            _targets.append(_ext_root_indices)
                         for _t in _targets:
                             if _t.exists() and _t.is_dir():
                                 remove_tree_no_follow(_t)
@@ -252,9 +268,9 @@ def register_intelligence_tools(mcp_app, intel_layer):
                 from src.core.artifact_paths import legacy_project_dirs
 
                 _legacy = legacy_project_dirs(intel_layer.project_path)
-                ext_root = __import__('os').environ.get('_ext_root', '')
-                if ext_root:
-                    _legacy.append(__import__('pathlib').Path(ext_root) / '.codebase_indices')
+                _ext_root_indices = _ext_root_indices_from_env()
+                if _ext_root_indices is not None:
+                    _legacy.append(_ext_root_indices)
                 for _t in _legacy:
                     if _t.exists() and _t.is_dir():
                         try:

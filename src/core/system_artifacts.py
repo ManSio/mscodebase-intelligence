@@ -287,6 +287,13 @@ class SystemArtifacts:
         Returns:
             True — файл системный, не должен индексироваться.
         """
+        # Layer 0: the shared system/foreign-root boundary. write_tools,
+        # indexing_tools and runtime_coordinator pass a ROOT here; without this
+        # check a sibling profile (C:/Users/<public>) slipped past all 4 callers.
+        from src.core.utils.path_safety import is_forbidden_root
+
+        if is_forbidden_root(path):
+            return True
         if cls.is_in_system_dir(path):
             return True
         if cls.is_artifact(path):

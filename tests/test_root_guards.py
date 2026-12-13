@@ -26,6 +26,7 @@ from src.core.project_resolution import (
     is_project_root,
     resolve_project_root,
 )
+from src.core.utils import path_safety
 
 IS_WINDOWS = sys.platform == "win32"
 
@@ -54,10 +55,238 @@ def test_profile_root_is_forbidden():
     assert is_forbidden_root(Path.home()) is True
 
 
+def test_parent_of_home_is_forbidden():
+    """`C:/Users` / `/home` — контейнер чужих профилей, не проект."""
+    parent = Path.home().parent
+    if parent != parent.parent:  # не корень диска (он запрещён и так)
+        assert is_forbidden_root(parent) is True
+
+
+@pytest.mark.parametrize("name", ["Public", "Default", "other", "USERS-OTHER"])
+def test_sibling_profile_root_is_forbidden(name: str):
+    """Direct siblings of home (`C:/Users/<public>`, home-parent/other) are not projects."""
+    parent = Path.home().parent
+    if parent == parent.parent:
+        pytest.skip("home lives directly under the drive root: no profile container")
+    assert is_forbidden_root(parent / name) is True
+
+
+@pytest.mark.skipif(not IS_WINDOWS, reason="UNC roots are Windows-only")
+@pytest.mark.parametrize(
+    "candidate",
+    [
+        "\\\\server\\share\\project",
+        "\\\\?\\UNC\\server\\share\\project",
+        "\\\\?\\unc\\server\\share\\project",
+        "\\\\.\\UNC\\server\\share\\project",
+        "//server/share/project",
+        "//?/UNC/server/share/project",
+    ],
+)
+def test_unc_root_is_forbidden(candidate: str):
+    assert is_forbidden_root(candidate) is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(not IS_WINDOWS, reason="UNC roots are Windows-only")
+async def test_grep_code_rejects_unc_root():
+    from unittest.mock import MagicMock
+
+    from src.mcp.tools.grep_tool import GrepCodeTool
+
+    out = await GrepCodeTool(MagicMock()).execute(
+        query="def target", project_root="\\\\server\\share\\project"
+    )
+    assert "запрещён" in out
+
+
+def test_fail_closed_when_home_cannot_be_computed(monkeypatch):
+    def _boom(cls):
+        raise RuntimeError("home unavailable")
+
+    monkeypatch.setattr(path_safety, "_HOME_BOUNDARY", None)
+    monkeypatch.setattr(path_safety.Path, "home", classmethod(_boom))
+    assert is_forbidden_root(Path("/some/project")) is True
+
+
+@pytest.mark.skipif(not IS_WINDOWS, reason="TEMP/TMP are Windows home sources")
+def test_temp_boundary_is_pinned_against_env_shift(monkeypatch):
+    import tempfile
+
+    old_temp = Path(tempfile.gettempdir()).resolve()
+    monkeypatch.setattr(path_safety, "_HOME_BOUNDARY", None)
+    assert is_forbidden_root(old_temp) is True  # pins TEMP for this process
+    # tempfile.gettempdir() caches env internally; replace the getter itself.
+    monkeypatch.setattr(
+        path_safety.tempfile,
+        "gettempdir",
+        lambda: str(Path.home().parent / "Public"),
+    )
+    assert is_forbidden_root(old_temp) is True
+
+
+@pytest.mark.skipif(not IS_WINDOWS, reason="USERPROFILE is a Windows home source")
+def test_profile_boundary_is_pinned_against_env_shift(monkeypatch):
+    parent = Path.home().parent
+    if parent == parent.parent:
+        pytest.skip("home lives directly under the drive root")
+    shifted = parent / "Public"
+    other = parent / "Other"
+    monkeypatch.setattr(path_safety, "_HOME_BOUNDARY", None)
+    assert is_forbidden_root(shifted) is True  # pins the boundary for this process
+    monkeypatch.setenv("USERPROFILE", str(shifted / "fake"))
+    monkeypatch.setenv("HOMEPATH", str(shifted / "fake"))
+    # `shifted` itself would become the exact home after an env shift; the
+    # real regression is that a DIFFERENT sibling stops being forbidden.
+    assert is_forbidden_root(other) is True
+
+
+@pytest.mark.skipif(not IS_WINDOWS, reason="Win32 device namespace is Windows-only")
+def test_device_path_sibling_is_forbidden():
+    parent = Path.home().parent
+    if parent == parent.parent:
+        pytest.skip("home lives directly under the drive root")
+    assert is_forbidden_root(Path("\\\\?\\" + str(parent / "Public"))) is True
+
+
+def test_system_artifacts_delegates_to_shared_root_guard(monkeypatch):
+    """4 tool call-sites use SystemArtifacts; it must reject a foreign root."""
+    from src.core.system_artifacts import SystemArtifacts
+
+    container = Path.home().parent
+    if container == container.parent:
+        pytest.skip("home lives directly under the drive root")
+    monkeypatch.setattr(path_safety, "_HOME_BOUNDARY", None)
+    monkeypatch.setattr(path_safety.Path, "home", classmethod(lambda cls: container / "me"))
+    assert SystemArtifacts.is_system_path(container / "other" / "project") is True
+
+
+def test_deep_path_under_sibling_profile_is_forbidden():
+    parent = Path.home().parent
+    if parent == parent.parent:
+        pytest.skip("home lives directly under the drive root")
+    assert is_forbidden_root(parent / "Public" / "project") is True
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX home layout")
+def test_root_level_home_rejects_foreign_profile_container(monkeypatch):
+    """With home=/root, a sibling in the home container is another profile."""
+    monkeypatch.setattr(path_safety, "_HOME_BOUNDARY", None)
+    monkeypatch.setattr(path_safety.Path, "home", classmethod(lambda cls: Path("/root")))
+    assert is_forbidden_root(Path("/" + "home" + "/other")) is True
+    assert is_forbidden_root(Path("/work/project")) is False
+
+
 def test_temp_root_is_forbidden():
     import tempfile
 
     assert is_forbidden_root(Path(tempfile.gettempdir())) is True
+
+
+def test_safe_expanduser_wraps_runtime_error(monkeypatch):
+    def _boom(cls):
+        raise RuntimeError("home unavailable")
+
+    monkeypatch.setattr(path_safety.Path, "expanduser", classmethod(_boom))
+    with pytest.raises(ValueError, match="cannot expand user path"):
+        path_safety.safe_expanduser("~other/project")
+
+
+def test_explicit_project_path_cannot_be_system_root():
+    system = Path(os.environ.get("SystemRoot") or "/usr")
+    assert (
+        _try_resolve_path_env(
+            str(system), "MSCODEBASE_PROJECT_PATH", trust_self_index=True
+        )
+        is None
+    )
+
+
+def test_clean_refuses_foreign_root():
+    import install
+
+    # Use an EXISTING system directory: _clean_refusal returns "" for paths
+    # that are not present, so a made-up home/Public path would pass on POSIX CI.
+    system = Path(os.environ.get("SystemRoot") or "/usr")
+    assert install._clean_refusal(system) == "system or foreign root"
+
+
+def test_trusted_roots_skip_foreign_profiles(monkeypatch):
+    import src.core.trust_boundary as tb
+
+    parent = Path.home().parent
+    if parent == parent.parent:
+        pytest.skip("home lives directly under the drive root")
+    monkeypatch.setenv("MSCODEBASE_TRUSTED_ROOTS", str(parent / "Public"))
+    assert tb._trusted_roots() == []
+
+
+def test_unknown_trust_level_is_untrusted(monkeypatch):
+    import src.core.trust_boundary as tb
+
+    monkeypatch.setattr(tb, "classify", lambda *_a, **_k: tb.TrustLevel.UNKNOWN)
+    assert tb.is_untrusted(Path("/some/root")) is True
+
+
+def test_doctor_cli_refuses_forbidden_data_root(monkeypatch, capsys):
+    import install
+
+    system = Path(os.environ.get("SystemRoot") or "/usr")
+    monkeypatch.setenv("MSCODEBASE_DATA_DIR", str(system))
+    assert install._doctor_cli(["--doctor", "--json"]) == 2
+    assert "refusing" in capsys.readouterr().err
+
+
+def test_install_root_refusal_accepts_legit_path(monkeypatch):
+    import install
+
+    monkeypatch.setenv(
+        "MSCODEBASE_INSTALL_ROOT", str(Path.home() / "projects" / "installed")
+    )
+    assert install.install_root_refusal() == ""
+
+
+def test_install_root_refuses_foreign_root(monkeypatch):
+    import install
+
+    system = Path(os.environ.get("SystemRoot") or "/usr")
+    monkeypatch.setenv("MSCODEBASE_INSTALL_ROOT", str(system))
+    assert install.install_root_refusal() == "system or foreign root"
+
+
+def test_install_root_refuses_tilde_other(monkeypatch):
+    if not IS_WINDOWS:
+        pytest.skip("~user needs a real second profile on POSIX")
+    import install
+
+    monkeypatch.setenv("MSCODEBASE_INSTALL_ROOT", "~other")
+    assert install.install_root_refusal() == "system or foreign root"
+
+
+def test_ext_root_env_cannot_be_delete_target(monkeypatch):
+    import src.core.intelligence.tools_reg as tr
+
+    system = Path(os.environ.get("SystemRoot") or "/usr")
+    monkeypatch.setenv("_ext_root", str(system))
+    assert tr._ext_root_indices_from_env() is None
+
+
+def test_ext_root_env_accepts_legit_path(monkeypatch):
+    import src.core.intelligence.tools_reg as tr
+
+    legit = Path.home() / "projects" / "installed"
+    monkeypatch.setenv("_ext_root", str(legit))
+    assert tr._ext_root_indices_from_env() == legit / ".codebase_indices"
+
+
+def test_main_refuses_before_any_mode(monkeypatch, capsys):
+    """A refusal must win even over --help, before any step can write."""
+    import install
+
+    monkeypatch.setattr(install, "install_root_refusal", lambda: "boom")
+    monkeypatch.setattr(sys, "argv", ["install.py", "--help"])
+    assert install.main() == 2
+    assert "boom" in capsys.readouterr().err
 
 
 def test_project_inside_home_is_allowed():
@@ -259,6 +488,104 @@ def test_explicit_project_root_in_a_system_directory_is_ignored(monkeypatch):
     monkeypatch.delenv("PROJECT_PATH", raising=False)
     resolved = resolve_project_root(provided=str(SYSTEM_ROOT))
     assert not is_forbidden_root(resolved)
+
+
+def _clear_project_env(monkeypatch):
+    for name in (
+        "MSCODEBASE_PROJECT_PATH",
+        "PROJECT_PATH",
+        "ZED_WORKTREE_ROOT",
+        "MSCODEBASE_ALLOW_SELF_INDEX",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+
+def _fake_zed_db(system: Path, *, active: bool):
+    import json
+    import sqlite3
+
+    con = sqlite3.connect(":memory:")
+    con.execute("CREATE TABLE scoped_kv_store (key TEXT, value TEXT, namespace TEXT)")
+    con.execute("CREATE TABLE workspaces (workspace_id TEXT, paths TEXT, timestamp TEXT)")
+    if active:
+        state = json.dumps({"active_workspace_id": "ws-system"})
+        con.execute(
+            "INSERT INTO scoped_kv_store VALUES (?, ?, ?)",
+            ("state", state, "multi_workspace_state"),
+        )
+    con.execute(
+        "INSERT INTO workspaces VALUES (?, ?, ?)",
+        ("ws-system", str(system), "2026-01-01"),
+    )
+    con.commit()
+    return con
+
+
+def test_zed_literal_cannot_register_system_root(monkeypatch):
+    _clear_project_env(monkeypatch)
+    monkeypatch.setenv("ZED_WORKTREE_ROOT", str(SYSTEM_ROOT))
+    assert _try_resolve_path_env("$ZED_WORKTREE_ROOT", "PROJECT_PATH") is None
+
+
+def test_active_workspace_cannot_register_system_root(monkeypatch):
+    import src.core.project_resolution as pr
+
+    _clear_project_env(monkeypatch)
+    monkeypatch.setattr(
+        pr, "_get_sqlite_connection", lambda: _fake_zed_db(SYSTEM_ROOT, active=True)
+    )
+    assert not is_forbidden_root(resolve_project_root())
+
+
+def test_zed_db_cannot_register_system_root(monkeypatch):
+    import src.core.project_resolution as pr
+
+    _clear_project_env(monkeypatch)
+    monkeypatch.setattr(
+        pr, "_get_sqlite_connection", lambda: _fake_zed_db(SYSTEM_ROOT, active=False)
+    )
+    assert not is_forbidden_root(resolve_project_root())
+
+
+def test_zed_worktree_env_cannot_register_system_root(monkeypatch):
+    import src.core.project_resolution as pr
+
+    _clear_project_env(monkeypatch)
+    # Empty DB so the check reaches the ZED_WORKTREE_ROOT branch (step 6).
+    monkeypatch.setattr(pr, "_get_sqlite_connection", lambda: None)
+    monkeypatch.setenv("ZED_WORKTREE_ROOT", str(SYSTEM_ROOT))
+    assert not is_forbidden_root(resolve_project_root())
+
+
+def test_ext_root_from_pythonpath_cannot_be_project(monkeypatch):
+    import src.core.project_resolution as pr
+
+    monkeypatch.setenv("PYTHONPATH", str(SYSTEM_ROOT) + os.pathsep + str(Path.home()))
+    resolved = pr._resolve_ext_root()
+    assert not is_forbidden_root(resolved)
+    assert resolved != SYSTEM_ROOT
+
+
+def test_telemetry_root_uses_safe_ext_root(monkeypatch):
+    """The write target in server_factory is derived from the guarded ext_root."""
+    import src.core.project_resolution as pr
+
+    monkeypatch.setenv("PYTHONPATH", str(SYSTEM_ROOT) + os.pathsep + str(Path.home()))
+    metrics = pr._resolve_ext_root() / "telemetry" / "tool_metrics.json"
+    assert not is_forbidden_root(metrics.parent.parent)
+
+
+def test_ext_root_invalid_pythonpath_falls_back(monkeypatch):
+    """A bad PYTHONPATH must be a warning + fallback, not an import crash."""
+    import src.core.project_resolution as pr
+
+    def _boom(_self, *_a, **_k):
+        raise ValueError("invalid path")
+
+    monkeypatch.setattr(pr.Path, "resolve", _boom)
+    monkeypatch.setenv("PYTHONPATH", str(SYSTEM_ROOT))
+    expected = Path(pr.__file__).absolute().parent.parent.parent
+    assert pr._resolve_ext_root() == expected
 
 
 def test_active_workspace_on_a_system_directory_is_rejected():

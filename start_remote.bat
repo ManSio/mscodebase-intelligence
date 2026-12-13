@@ -15,12 +15,14 @@ if not exist "%VENV_PY%" (
 set "PYTHONPATH=%SCRIPT_DIR%"
 set "MSCODEBASE_ALLOW_SELF_INDEX=1"
 
-:: Local, direct mode: the daemon binds 127.0.0.1 and runs WITHOUT a Bearer token
-:: (empty variable = auth disabled, src/remote_main.py). The hardcoded token that
-:: used to live here was removed in 2026-11; the value is still in git history,
-:: so rotate it before ever exposing this port. Remote/Docker deployments still
-:: set MSCODEBASE_REMOTE_TOKEN on the server and in the client headers.
+:: Local, direct mode: the daemon binds 127.0.0.1 and runs WITHOUT a Bearer token.
+:: Empty token is only allowed together with an explicit opt-in flag (ADR-0010):
+:: build_app refuses to start otherwise, so an accidental `uvicorn ... --host 0.0.0.0`
+:: cannot expose unauthenticated write tools to the network.
+:: The hardcoded token that used to live here was removed in 2026-11; the value is
+:: still in git history, so rotate it before ever exposing this port.
 set "MSCODEBASE_REMOTE_TOKEN="
+set "MSCODEBASE_ALLOW_INSECURE_REMOTE=1"
 
 :: First arg = project path, else use PROJECT_PATH env, else current dir
 if not "%~1"=="" (
