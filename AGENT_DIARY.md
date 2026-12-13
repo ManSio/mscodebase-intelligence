@@ -12,7 +12,7 @@
 
 ## 2026-12-12 — P-109:exact-root guard пропускал соседние профили
 
-**Симптом:** после sync MCP на `99de4a1` ревью и red-team нашли: `is_forbidden_root('C:/Users')=True`, но `C:/Users/Public` и `/home/other` проходили. WS `hello` регистрировал чужой root, `change` травил общий LiveBuffer, `_ensure_project` создавал `.mscodebase` в чужом профиле.
+**Симптом:** после sync MCP на `99de4a1` ревью и red-team нашли: `is_forbidden_root('C:/Users')=True`, но `C:/Users/<public>` и `home-parent/other` проходили. WS `hello` регистрировал чужой root, `change` травил общий LiveBuffer, `_ensure_project` создавал `.mscodebase` в чужом профиле.
 **Root cause:** `_forbidden_exact_roots()` режет только сам контейнер; 7 call-site'ов унаследовали предикат.
 **Fix:** один guard в `is_forbidden_root` — direct children `home().parent`; carve-out `~/projects/x` и свой `%TEMP%` сохранены; EN/RU/ZH CONFIGURATION исправлены, ADR-0010 дополнен, план отката = удаление ветки.
 **Guard:** параметризованные sibling-профили, device/deep-path, POSIX root, `SystemArtifacts`, ассерт `registry.registered`; 4 мутации красные с именными падениями.
@@ -22,7 +22,7 @@
 **Волна 10 (одобрено владельцем):** тот же tainted `ext_root` ещё писал телеметрию и логи — перенёс guard в один `_resolve_ext_root()` в `project_resolution`, теперь все потребители получают безопасный путь; `_ext_root` env в `tools_reg.py` больше не добавляет чужой root в список удаления.
 **Волна 11:** невалидный PYTHONPATH больше не роняет импорт — `_resolve_ext_root()` ловит OSError/ValueError/RuntimeError и возвращает каталог исходников (DoS, не обход границы); источник по-прежнему `resolve()` (symlink в чужой профиль не публикуется).
 **Волна 12 (ревьюер на 3.10/3.11):** `//server/share` проходил guard: на старых Python `resolve()` бросает OSError — добавлен raw-отказ; `grep_tool` теперь проверяет корень ДО `resolve()`; два теста перестали ломать `Path.home()` глобальным monkeypatch `expanduser`. Таргет: 102 passed/1 skipped на 3.10 и 3.11, 109 passed/1 skipped на 3.14. Дополнительно третий тест (`test_data_dir_expands_user_before_the_guard`) тоже переведён с глобального `Path.expanduser` на патч `safe_expanduser`.
-**Не проверено:** read-путь `LiveBuffer.get/drop` (второй resolve), POSIX `/home/u1` с сиблингом `/home/u2`, USERPROFILE до старта — `⏳`; глобальный реестр P-ID вне репо требует разрешения.
+**Не проверено:** read-путь `LiveBuffer.get/drop` (второй resolve), POSIX `home-root/u1` с сиблингом `home-root/u2`, USERPROFILE до старта — `⏳`; глобальный реестр P-ID вне репо требует разрешения.
 
 ## 2026-12-05 (3) — красные обходы раунд-3 того же класса I5
 

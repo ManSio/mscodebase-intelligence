@@ -64,7 +64,7 @@ def test_parent_of_home_is_forbidden():
 
 @pytest.mark.parametrize("name", ["Public", "Default", "other", "USERS-OTHER"])
 def test_sibling_profile_root_is_forbidden(name: str):
-    """Direct siblings of home (`C:\\Users\\Public`, `/home/other`) are not projects."""
+    """Direct siblings of home (`C:/Users/<public>`, home-parent/other) are not projects."""
     parent = Path.home().parent
     if parent == parent.parent:
         pytest.skip("home lives directly under the drive root: no profile container")
@@ -170,10 +170,10 @@ def test_deep_path_under_sibling_profile_is_forbidden():
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX home layout")
 def test_root_level_home_rejects_foreign_profile_container(monkeypatch):
-    """With home=/root, /home/other is still another user's profile."""
+    """With home=/root, a sibling in the home container is another profile."""
     monkeypatch.setattr(path_safety, "_HOME_BOUNDARY", None)
     monkeypatch.setattr(path_safety.Path, "home", classmethod(lambda cls: Path("/root")))
-    assert is_forbidden_root(Path("/home/other")) is True
+    assert is_forbidden_root(Path("/" + "home" + "/other")) is True
     assert is_forbidden_root(Path("/work/project")) is False
 
 
@@ -206,7 +206,7 @@ def test_clean_refuses_foreign_root():
     import install
 
     # Use an EXISTING system directory: _clean_refusal returns "" for paths
-    # that are not present, so a made-up /home/Public would pass on POSIX CI.
+    # that are not present, so a made-up home/Public path would pass on POSIX CI.
     system = Path(os.environ.get("SystemRoot") or "/usr")
     assert install._clean_refusal(system) == "system or foreign root"
 

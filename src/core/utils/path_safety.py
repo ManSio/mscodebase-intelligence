@@ -191,7 +191,7 @@ def is_forbidden_root(p: Path | str) -> bool:
     if root in exact_roots:
         return True
     # Exact-root matching alone let a sibling profile through: `C:\Users\Public`
-    # and `/home/other` were accepted as live-sync roots and as paths for
+    # and a foreign home-container child were accepted as live-sync roots and paths for
     # chunks/data-root writes (red-team follow-up to ADR-0010, 2026-12-12).
     # Forbid ANY path under another profile, not just its direct child; keep
     # `~/projects/x` and projects under own %TEMP% legitimate.

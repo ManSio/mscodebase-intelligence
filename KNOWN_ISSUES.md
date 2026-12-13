@@ -220,7 +220,7 @@
 ## 2026-12-12 — P-109 — соседний профиль проходил вместо HOME
 
 - **Закрыто:** `is_forbidden_root` проверял только точное совпадение с контейнером
-  профилей; `C:/Users/Public`, `/home/other` принимались как WS `hello` root и как
+  профилей; `C:/Users/<public>`, `home-parent/other` принимались как WS `hello` root и как
   путь для `MSCODEBASE_DATA_DIR`/`MSCODEBASE_CHUNKS_DB`/`PROJECT_PATH`. Через
   `hello`+`change` текст извне попадал в общий LiveBuffer, а `_ensure_project`
   создавал `.mscodebase` в чужом профиле. Guard: direct children `home().parent`
@@ -275,7 +275,7 @@
   и `--doctor` используют общий guard и expanduser до проверки; `trust_boundary`
   не доверяет чужим профилям. Тест на `change` ассертит и флаг, и канонический ключ.
 - **Осталось `⏳`:** повторный `resolve()` в read-пути `LiveBuffer.get/_drop` — живая
-  гонка symlink не ставилась; POSIX `/home/u1` с сиблингом `/home/u2` на
+  гонка symlink не ставилась; POSIX `home-root/u1` с сиблингом `home-root/u2` на
   живом хосте; USERPROFILE до старта процесса (фактический home процесса).
 - ID P-108 уже занят таймаутом `task.args/kwargs`; globals реестр (`agent_docs/`)
   требует отдельного разрешения на правку вне репозитория.

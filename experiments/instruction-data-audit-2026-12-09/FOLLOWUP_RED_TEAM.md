@@ -12,8 +12,8 @@ Detailed table is in the subagent result for session `ses_d953f65edffeoKX9H33Ffd
 ## Confirmed bypass (owner-independent booleans)
 
 - `is_forbidden_root('C:/Users')` = True
-- `is_forbidden_root('C:/Users/Public')` = False
-- `is_forbidden_root('C:/Users/Default')` = False
+- `is_forbidden_root('C:/Users/<public>')` = False
+- `is_forbidden_root('C:/Users/<default>')` = False
 
 `server.py:168` uses that predicate for the WS `hello` root, so a sibling
 profile is registered. Subsequent `change` with `abs_path` inside that root
@@ -114,7 +114,7 @@ Verdict PARTIALLY (0 proven / 10 fails / 10 ⏳). Fails were outside the P-109
 diff: `expanduser()` without a clean error (3 cells), `MSCODEBASE_PROJECT_PATH`
 short-circuit in `project_resolution.py`, `install.py --clean`/`--doctor` copies
 of the guard, `MSCODEBASE_TRUSTED_ROOTS`, and a test gap for a raw key with
-`canonical=True`. POSIX `home=/home/u1` sibling `/home/u2` is platform-dependent.
+`canonical=True`. POSIX `home=/home/<u1>` sibling `/home/<u2>` is platform-dependent.
 
 ## Wave 7 red-team matrix (12 cells, static-only)
 
@@ -131,7 +131,7 @@ be redundant, so no duplicate guards were added; four invariant tests now cover
 those branches, and mutating the single chokepoint turns all four red.
 `is_untrusted` now fails closed on `UNKNOWN`; `install.py` doctor/clean return
 a clean refusal (rc=2) instead of an uncaught `ValueError`; the clean test uses
-an existing system directory instead of a non-existent `/home/Public` (POSIX CI).
+an existing system directory instead of a non-existent `/home/<public>` (POSIX CI).
 
 Seventh wave (owner-approved scope expansion): `safe_expanduser()` centralises
 `~user` expansion with a clean `ValueError`; the explicit project-path override
@@ -178,7 +178,7 @@ every consumer of `ext_root`; `tools_reg.py` uses
 have mutation-covered tests. No duplicate predicate was introduced.
 
 Residual `⏳`: a second `resolve()` in `LiveBuffer.get/drop` (no live symlink race
-harness), POSIX `/home/u1` and `/home/u2` with `home=/home/u1` on a live host,
+harness), POSIX `/home/<u1>` and `/home/<u2>` with `home=/home/<u1>` on a live host,
 `USERPROFILE` set before process start (that is the process's actual home), and
 a live TOCTOU/junction race between guard and delete. The red-team's smaller
 DoS note (invalid `PYTHONPATH` crashing at import) was closed in wave 11 by a

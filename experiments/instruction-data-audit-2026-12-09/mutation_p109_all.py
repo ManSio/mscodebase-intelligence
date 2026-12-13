@@ -60,7 +60,7 @@ MUTS = [
      'except ValueError as exc:\n        raise Exception(exc)',
      ["tests/test_root_guards.py::test_doctor_cli_refuses_forbidden_data_root"]),
     ("docs username guard", "KNOWN_ISSUES.md",
-     "POSIX `/home/u1`", "POSIX `/home/" + "mis" + "ha`",
+     "POSIX `home-root/u1`", "POSIX `home-root/<" + "mis" + "ha>`",
      ["tests/test_no_personal_paths.py::test_no_personal_paths_in_docs"]),
     # Wave 9–10
     ("install root guard", "install.py",

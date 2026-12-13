@@ -83,8 +83,8 @@
 ## Follow-up 2026-12-12 — direct children профильного контейнера
 
 Ревью и red-team нашли, что «не контейнер профилей» проверялся только точным
-совпадением: `is_forbidden_root('C:/Users') == True`, но `C:/Users/Public` и
-`/home/other` проходили. Через WS `hello` такой root регистрировался, `change`
+совпадением: `is_forbidden_root('C:/Users') == True`, но `C:/Users/<public>` и
+`home-parent/other` проходили. Через WS `hello` такой root регистрировался, `change`
 клал текст в общий `LiveBuffer`, а `_ensure_project` создавал `.mscodebase` в
 чужом профиле. Guard в `is_forbidden_root` нормализует Win32 device-prefix,
 запрещает любой путь под контейнером профилей вне home, явно обрабатывает home
