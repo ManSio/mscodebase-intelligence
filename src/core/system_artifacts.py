@@ -289,7 +289,7 @@ class SystemArtifacts:
         """
         # Layer 0: the shared system/foreign-root boundary. write_tools,
         # indexing_tools and runtime_coordinator pass a ROOT here; without this
-        # check a sibling profile (C:\Users\Public) slipped past all 4 callers.
+        # check a sibling profile (C:/Users/<public>) slipped past all 4 callers.
         from src.core.utils.path_safety import is_forbidden_root
 
         if is_forbidden_root(path):

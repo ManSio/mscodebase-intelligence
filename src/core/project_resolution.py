@@ -370,7 +370,7 @@ def _reject_self_index_target(p: Path, *, source: str) -> bool:
     (PROJECT_PATH, CWD, ZED_WORKTREE_ROOT, ZED_DB).
     """
     # Даже явный выбор (ACTIVE_WORKSPACE / trusted override) не делает проект
-    # из каталога ОС: индексировать C:\Windows или /usr не хочет никто.
+    # из каталога ОС: индексировать C:/Windows или /usr не хочет никто.
     if is_forbidden_root(p):
         logger.warning(
             f"{source} указывает на системный каталог ({p}), а не на проект. "
@@ -415,7 +415,7 @@ def _try_resolve_path_env(raw: str, source: str, *, trust_self_index: bool = Fal
     # Случай 0: неразвёрнутый плейсхолдер хоста (`${workspaceRoot}`, `%VAR%`).
     # Наблюдалось на живой машине: PROJECT_PATH=${workspaceRoot} уходил в
     # resolv как относительный путь, проваливался, и сервер брал cwd — вплоть
-    # до C:\Windows. Такую конфигурацию надо видеть в логе, а не угадывать.
+    # до C:/Windows. Такую конфигурацию надо видеть в логе, а не угадывать.
     if "${" in raw or (raw.startswith("%") and raw.endswith("%")):
         logger.warning(
             f"{source}={raw!r} — неразвёрнутый плейсхолдер хоста, игнорирую. "
@@ -438,7 +438,7 @@ def _try_resolve_path_env(raw: str, source: str, *, trust_self_index: bool = Fal
     if not resolved.exists() or not resolved.is_dir():
         return None
     # System/foreign-root guard applies even to the explicit CLI override:
-    # `MSCODEBASE_PROJECT_PATH=C:\Windows` must not register as a project.
+    # `MSCODEBASE_PROJECT_PATH=C:/Windows` must not register as a project.
     if is_forbidden_root(resolved):
         logger.warning(f"{source} указывает на системный/чужой корень ({resolved}). Игнорирую.")
         return None

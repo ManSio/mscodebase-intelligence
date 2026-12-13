@@ -160,8 +160,8 @@ def is_forbidden_root(p: Path | str) -> bool:
     не должен зависеть от того, видит ли его текущий процесс.
     """
     raw = str(p)
-    # Win32 device namespace survives resolve(): `\\?\C:\Users\Public` would
-    # otherwise compare as `\\?\c:\users` and slip through every guard below.
+    # Win32 device namespace survives resolve(): `//?/C:/Users/<public>` would
+    # otherwise compare as `//?/c:/users` and slip through every guard below.
     low = raw.lower()
     if low.startswith("\\\\?\\unc\\") or low.startswith("\\\\.\\unc\\"):
         raw = "\\\\" + raw[8:]  # \\?\UNC\server\share -> \\server\share
@@ -190,7 +190,7 @@ def is_forbidden_root(p: Path | str) -> bool:
         return True  # fail closed: the boundary itself could not be computed
     if root in exact_roots:
         return True
-    # Exact-root matching alone let a sibling profile through: `C:\Users\Public`
+    # Exact-root matching alone let a sibling profile through: `C:/Users/<public>`
     # and a foreign home-container child were accepted as live-sync roots and paths for
     # chunks/data-root writes (red-team follow-up to ADR-0010, 2026-12-12).
     # Forbid ANY path under another profile, not just its direct child; keep
@@ -203,7 +203,7 @@ def is_forbidden_root(p: Path | str) -> bool:
     # every temp descendant as "own" would exempt a sibling profile whenever
     # the harness places its fixture under the system temp root.
     if not (root == home or root.is_relative_to(home)):
-        if profile_parent.parent != profile_parent:  # C:\Users, /home, /Users
+        if profile_parent.parent != profile_parent:  # C:/Users, /home, /Users
             if root.is_relative_to(profile_parent):
                 return True
         else:

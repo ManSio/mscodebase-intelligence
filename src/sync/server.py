@@ -161,7 +161,7 @@ class LiveSyncServer:
             )
             return
         # Корень выбирает клиент, поэтому containment без этой проверки
-        # самореферентен: `hello` с `C:\` делал «внутри корня» любой файл
+        # самореферентен: `hello` с `C:/` делал «внутри корня» любой файл
         # (red-team 2026-12-09). Системные корни, диск и домашний каталог — отказ.
         from src.core.utils.path_safety import is_forbidden_root
 

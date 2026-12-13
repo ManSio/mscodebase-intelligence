@@ -19,18 +19,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 PY = Path(sys.executable)
 FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+NL = chr(10)
 
 MUTS = [
     # Wave 7
     ("explicit project override guard", "src/core/project_resolution.py",
-     "if is_forbidden_root(resolved):\n        logger.warning(",
-     "if False:\n        logger.warning(",
+     "if is_forbidden_root(resolved):" + NL + "        logger.warning(",
+     "if False:" + NL + "        logger.warning(",
      ["tests/test_root_guards.py::test_explicit_project_path_cannot_be_system_root"]),
     ("install clean guard", "install.py",
-     'from src.core.utils.path_safety import is_forbidden_root\n\n'
-     '    if is_forbidden_root(resolved):\n        return "system or foreign root"',
-     'from src.core.utils.path_safety import is_forbidden_root\n\n'
-     '    if False:\n        return "system or foreign root"',
+     'from src.core.utils.path_safety import is_forbidden_root' + NL + NL +
+     '    if is_forbidden_root(resolved):' + NL + '        return "system or foreign root"',
+     'from src.core.utils.path_safety import is_forbidden_root' + NL + NL +
+     '    if False:' + NL + '        return "system or foreign root"',
      ["tests/test_root_guards.py::test_clean_refuses_foreign_root"]),
     ("trusted roots guard", "src/core/trust_boundary.py",
      "if is_forbidden_root(expanded):", "if False:",
@@ -56,17 +57,17 @@ MUTS = [
      "return classify(root, session_root) == TrustLevel.UNTRUSTED",
      ["tests/test_root_guards.py::test_unknown_trust_level_is_untrusted"]),
     ("doctor CLI refusal", "install.py",
-     'except ValueError as exc:\n        print(f"❌ {exc}", file=sys.stderr)\n        return 2',
-     'except ValueError as exc:\n        raise Exception(exc)',
+     'except ValueError as exc:' + NL + '        print(f"❌ {exc}", file=sys.stderr)' + NL + '        return 2',
+     'except ValueError as exc:' + NL + '        raise Exception(exc)',
      ["tests/test_root_guards.py::test_doctor_cli_refuses_forbidden_data_root"]),
     ("docs username guard", "KNOWN_ISSUES.md",
      "POSIX `home-root/u1`", "POSIX `home-root/<" + "mis" + "ha>`",
      ["tests/test_no_personal_paths.py::test_no_personal_paths_in_docs"]),
     # Wave 9–10
     ("install root guard", "install.py",
-     'return f"cannot expand MSCODEBASE_INSTALL_ROOT: {exc}"\n'
+     'return f"cannot expand MSCODEBASE_INSTALL_ROOT: {exc}"' + NL +
      "    if is_forbidden_root(resolved):",
-     'return f"cannot expand MSCODEBASE_INSTALL_ROOT: {exc}"\n'
+     'return f"cannot expand MSCODEBASE_INSTALL_ROOT: {exc}"' + NL +
      "    if False:",
      ["tests/test_root_guards.py::test_install_root_refuses_foreign_root",
       "tests/test_root_guards.py::test_install_root_refuses_tilde_other"]),
@@ -81,18 +82,18 @@ MUTS = [
      "if is_forbidden_root(resolved):", "if False:",
      ["tests/test_root_guards.py::test_ext_root_env_cannot_be_delete_target"]),
     ("invalid PYTHONPATH fallback", "src/core/project_resolution.py",
-     'except (OSError, ValueError, RuntimeError):\n        logger.warning("PYTHONPATH',
-     'except OSError:\n        logger.warning("PYTHONPATH',
+     'except (OSError, ValueError, RuntimeError):' + NL + '        logger.warning("PYTHONPATH',
+     'except OSError:' + NL + '        logger.warning("PYTHONPATH',
      ["tests/test_root_guards.py::test_ext_root_invalid_pythonpath_falls_back"]),
     # Wave 12 — cross-version findings (Python 3.10/3.11)
     ("forward-slash UNC raw guard", "src/core/utils/path_safety.py",
-     'if os.name == "nt" and raw.startswith("//"):\n        return True',
-     'if False:\n        return True',
+     'if os.name == "nt" and raw.startswith("//"):' + NL + '        return True',
+     'if False:' + NL + '        return True',
      ["tests/test_root_guards.py::test_unc_root_is_forbidden[//server/share/project]",
       "tests/test_root_guards.py::test_unc_root_is_forbidden[//?/UNC/server/share/project]"]),
     ("grep_code raw guard", "src/mcp/tools/grep_tool.py",
-     'if is_forbidden_root(raw_root):\n            return "grep_code: системный или чужой корень запрещён"',
-     'if False:\n            return "grep_code: системный или чужой корень запрещён"',
+     'if is_forbidden_root(raw_root):' + NL + '            return "grep_code: системный или чужой корень запрещён"',
+     'if False:' + NL + '            return "grep_code: системный или чужой корень запрещён"',
      ["tests/test_root_guards.py::test_grep_code_rejects_unc_root"]),
 ]
 

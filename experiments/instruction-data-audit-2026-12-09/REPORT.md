@@ -262,7 +262,7 @@ python experiments/instruction-data-audit-2026-12-09/report_summary.py
 | `build_app(token="")` явный обходит проверку | **подтверждено** | код: проверялся только `token is None` |
 | `--host 127.evil.com` считается loopback | **подтверждено** | `startswith("127.")` на hostname |
 | WS-токен не связан с HTTP-токеном | **подтверждено** | `_make_live_sync()` без аргумента |
-| `hello` с корнем `C:\` делает containment самореферентным | **подтверждено** | корень выбирал клиент |
+| `hello` с корнем `C:/` делает containment самореферентным | **подтверждено** | корень выбирал клиент |
 
 Все шесть закрыты в том же коммите; на каждый есть тест и мутация guard'а
 (`mutation_check.py`, 11/11 RED). Итоговые прогоны:
@@ -296,8 +296,8 @@ results=[{'count(m) x.y': 'CREATE INDEX idx_edges_source ON edges(source_id)', .
 
 Также по ревью закрыто:
 - тесты и мутации на `save`/`close`/`dirty` (11 guard'ов вместо 6);
-- `is_forbidden_root` теперь режет родителя домашнего каталога (`C:\Users`,
-  `/home`): иначе `hello` с `C:\Users` делал containment самореферентным;
+- `is_forbidden_root` теперь режет родителя домашнего каталога (`C:/Users`,
+  `/home`): иначе `hello` с `C:/Users` делал containment самореферентным;
 - документация (`deploy/docker/*`, `scripts/smoke_livesync.py`, docstring
   `remote_main`) приведена в соответствие с fail-closed;
 - `_auth_ok` сравнивает токен через `hmac.compare_digest`.

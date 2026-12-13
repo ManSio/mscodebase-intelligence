@@ -56,7 +56,7 @@ def test_profile_root_is_forbidden():
 
 
 def test_parent_of_home_is_forbidden():
-    """`C:\\Users` / `/home` — контейнер чужих профилей, не проект."""
+    """`C:/Users` / `/home` — контейнер чужих профилей, не проект."""
     parent = Path.home().parent
     if parent != parent.parent:  # не корень диска (он запрещён и так)
         assert is_forbidden_root(parent) is True

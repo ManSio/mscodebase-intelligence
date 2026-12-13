@@ -32,10 +32,10 @@ the token guard (`remote_main.py:318-335`).
 
 ## Minimal repro (loopback, `MSCODEBASE_ALLOW_INSECURE_REMOTE=1`)
 
-1. WS `{"type":"hello","root":"C:\\Users\\Public"}` → `registered` (expected: error).
-2. WS `{"type":"change","abs_path":"C:\\Users\\Public\\notes.txt",
+1. WS `{"type":"hello","root":"C:/\Users\\Public"}` → `registered` (expected: error).
+2. WS `{"type":"change","abs_path":"C:/\Users\\Public\\notes.txt",
    "content":"<text not on disk>","version":1}` → `ack`.
-3. `read_live_file(absolute_path=..., project_root="C:\\Users\\Public")` →
+3. `read_live_file(absolute_path=..., project_root="C:/\Users\\Public")` →
    `source:"live_buffer"`, attacker text, disk never read.
 
 ## Guard (one chokepoint)
@@ -45,7 +45,7 @@ In `src/core/utils/path_safety.py`, after the exact-root check:
 ```python
 profile_parent = Path.home().parent.resolve()   # fail-closed
 if root.parent == profile_parent:
-    return True                                  # C:\Users\*, /home/*, /Users/*
+    return True                                  # C:/Users\*, /home/*, /Users/*
 ```
 
 Forbids direct siblings, preserves legitimate `~/projects/x` and own `%TEMP%`.
@@ -96,7 +96,7 @@ the canonical flag went red with byte restore.
 
 Verdict: **PARTIALLY — 2 fails (static), 0 proven, 16 ⏳** (the agent had no
 shell, so no live run and no `proven safe` claims). Cells: `hello.root=~other`
-⏳ (raw `is_absolute()` rejects it), `C:\Users\Other` ⏳, `\\?\C:\Users\Other`
+⏳ (raw `is_absolute()` rejects it), `C:/Users\Other` ⏳, `\\?\C:/Users\Other`
 ⏳, `\\?\UNC\host\share` ⏳, dirty `..` ⏳, symlink swap ⏳, mutation of
 `canonical=True` in `_on_change` **fails** (no assertion — fixed in wave 6),
 mutation in `hello.dirty` ⏳, `DATA_DIR=~other` POSIX/Windows ⏳, `%TEMP%`
