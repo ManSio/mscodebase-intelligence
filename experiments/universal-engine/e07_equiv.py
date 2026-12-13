@@ -58,6 +58,10 @@ def _engine_env(data_dir: Path) -> dict:
     env = _base_env()
     env["MSCODEBASE_DATA_DIR"] = str(data_dir)
     env["DISABLE_ONNX_FALLBACK"] = "1"  # не грузить ONNX-модели
+    # _base_env() drops the remote token on purpose (transport test, not auth).
+    # ADR-0010 then requires an explicit opt-in for an unauthenticated
+    # loopback server; this harness only binds 127.0.0.1 for a few seconds.
+    env["MSCODEBASE_ALLOW_INSECURE_REMOTE"] = "1"
     return env
 
 
@@ -141,8 +145,11 @@ def _spawn_http(mode: str, data_dir: Path, port: int) -> subprocess.Popen:
                "--http", str(port)]
         env = _base_env()
     else:
-        cmd = [sys.executable, "-m", "uvicorn", "src.remote_main:app",
-               "--host", "127.0.0.1", "--port", str(port), "--log-level", "warning"]
+        # uvicorn importing `app` directly leaves _BOUND_HOST=None, and the
+        # ADR-0010 guard cannot prove loopback. Go through main(), which sets
+        # _BOUND_HOST from --host before starting uvicorn.
+        cmd = [sys.executable, "-m", "src.remote_main",
+               "--host", "127.0.0.1", "--port", str(port)]
         env = _engine_env(data_dir)
     return subprocess.Popen(
         cmd, cwd=str(ROOT), env=env,
